@@ -78,7 +78,7 @@ The order matters: `check_enclosure.py` tests exactly this sequence.
    - AD8232: 5 wires (3.3V, GND, OUTPUT, LO+, LO−), soldered into the header holes on the edge away from the jack. Dupont plugs do not fit on this board: pins pointing up hit the tub's ceiling, and pins pointing down leave no room for the wires.
    - The 3V3 and GND Y splices, with heat-shrink.
    - The switch, in the battery's + wire.
-2. **Felt.** Stick 1 mm felt to the chest face round the hole (under the big head), inside the ring round the waist, and on top of the ring (under the small head).
+2. **Felt.** Stick 1 mm felt to the chest face round the hole (under the big head), inside the ring round the waist, and on top of the ring (under the small head). 1 mm double-sided foam tape works instead: stick it down by one side and leave the liner on the other, so it does not stick to the stethoscope or the battery.
 3. **Chest piece.** Slide it, bare, from the head end along the slot in the base, stem first, then slide the key in behind it. The capsule cannot go on first, because only the stem passes the narrow neck of the opening.
 4. **Capsule.** The two halves are held together by two 6 mm pieces of 1.75 mm filament, pressed into the round holes in both halves like dowels. The tab with the slot at the back is not a clip: a thin cable tie goes through it round the mic wires, so a tug on the wires never reaches the solder joints.
    - Cut the foam ring, Ø5.7 outside and Ø3.2 inside, and stick it on the stem's tip.
@@ -112,7 +112,7 @@ The order matters: `check_enclosure.py` tests exactly this sequence.
 | Mic board | Ø14.1 × 1.0 (groove Ø14.6, for a slightly oval board); pin rows 7.65 apart; soldered pin ends up to Ø1.8 × 1.4 on the stem side | 0.25 round the edge | |
 | Stem barbs (the only part of the stem the capsule grips) | 3 barbs, crest Ø6.4, root Ø5.5, pitch 2.75; first barb to tip 8.9 | 0.20 | |
 | Screw heads | max Ø5.5 × 3.0 (seat Ø6.4 × 3.2) | | |
-| Felt / gasket foam | 1.0 / 0.8 thick; foam ring Ø5.7 × Ø3.2 | | |
+| Felt (or foam tape, liner left on) / gasket foam | 1.0 / 0.8 thick; foam ring Ø5.7 × Ø3.2 | | |
 | Cable ties | max 2.5 wide × 1.0 thick (tunnel 3.0 × 1.8) | | |
 | Cable plugs | USB-C body up to 13 × 7.4; ECG plug body up to Ø7.5 | | |
 
