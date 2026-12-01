@@ -9,6 +9,7 @@ A soap-shaped body, 117 × 63 × 33 mm, held from above in the right hand. The t
 | `soap.py` | the outer shape (concept S3, final) |
 | `capsule.py` | the microphone holder on the stem: two halves, filament pins, foam gasket |
 | `enclosure.py` | every printed part in place; `python enclosure.py` writes the STL files and `out/enclosure.png` |
+| `fit_tests.py` | small test pieces cut from the real parts, to check every holder before printing the box |
 | `check_enclosure.py` | collisions, sound clearances, held boards and panels, assembly order. Print only if it ends with every check passed |
 | `logo.py`, `design.py` | logo geometry, colour and logo studies |
 | `concepts.py`, `render_concepts.py`, `arch.py` | earlier concepts, the renderer, the part-split sketch |
@@ -35,6 +36,19 @@ The first run builds offset surfaces into `out/cache/`, which takes a few minute
 | capsule halves, pin test | any | `out/capsule-top.stl`, `out/capsule-bottom.stl`, `out/pin-test.stl` |
 
 Every STL is already in its print orientation.
+
+## Fit tests: print these first
+
+`python fit_tests.py` cuts small pieces out of the real parts, so a component that fits a test piece fits the enclosure. Together they take about 15 cm³ of PLA. Print them in black with the plate B settings below, and support only the port panel.
+
+| Piece | What goes in | Check |
+|---|---|---|
+| `out/tests/T1-port-panel.stl` (the real port panel) and `T1-port-end-base.stl` (the base's ridge, XIAO post and AD8232 posts, on thin strips) | XIAO with the Dupont plugs, AD8232, switch | The panel's groove sits on the ridge. The XIAO's end goes in the recess, its other end in the slotted post, and a USB-C cable plugs in all the way. The ECG jack goes through its hole and an ECG cable plugs in all the way. The AD8232 holes go over the pegs. The switch knob slides its full travel. |
+| `T2-sensor-pad.stl` (the real sensor pad) | MAX30102 | The board slides down the rails to the stop, and the optical part is centred in the window. |
+| `T3-screw-column.stl` and `T3-screw-seat.stl` | one M3×14 | The head sits flush in the seat, and the screw cuts its thread into the column without splitting it. |
+| `T4-head-base.stl` and `T4-key.stl` (the real key) | the bare chest piece, with felt | The waist slides along the slot into the round hole, the key slides in behind it, and the small head rests on the felt ring. The plate-thick bar under the stem only holds this piece together; the enclosure does not have it. |
+
+The port panel, sensor pad and key are final parts, so keep them if they fit. Report what is tight or loose, measured if you can; the fix is a value at the top of `enclosure.py`.
 
 ## Printing (Bambu Lab P2S + AMS, PLA)
 
