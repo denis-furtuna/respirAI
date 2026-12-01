@@ -21,6 +21,7 @@ Wording rule: the UI never says "diagnosis". Use "finding", "screening", "possib
 | `native.js`, `native-bluetooth.js` | only in the Android app: the phone's own Bluetooth (behind the Web Bluetooth calls `device.js` uses), speech, wake lock, share sheet ([`phone/`](../phone/README.md)) | — |
 | `voice.js`, `voice/` | the **recorded voice** for the spoken instructions: clips made once with ElevenLabs, played from the app's own files (see *Spoken instructions* below) | — |
 | `guide.js`, `guide-config.js`, `guide-sdk/` | the **voice guide**: an ElevenLabs conversational agent over the guided flow, which talks the person through the check and answers questions (see *Voice guide* below); `guide-sdk/` is ElevenLabs' client library in one file | — |
+| `ar/` | the **camera guidance**: `geometry.js` (the body from the shoulders, the breastbone calibration, the places, which way to move), `tracker.js` (the front camera and MediaPipe Pose + Hands, or the drawn person of `?fakecam`), `index.js` (what the camera sees now, drawn over the picture); `models/` holds MediaPipe's two models (see *Camera guidance* below) | — |
 | `mic-test.html`, `mic-test.js` | the team's **microphone test**: the device's mic and Bluetooth stream, live (see *Microphone test* below) | F2–F6, E3 |
 | `privacy.html` | the privacy policy (English, Română), for Google Play | — |
 | `waitlist.html` | the **waitlist page**: borrow the device for free and help the AI learn; one standalone page, English only, not part of the app's flow. The Google Form link and the contact email are set at the bottom of the file | — |
@@ -44,7 +45,7 @@ node app/dev/make_voice.mjs --dry-run     # what would be recorded and how many 
 
 Then commit `app/voice/`. The key is read from the environment only: **never put it in the repository** (it is public). The voice must be among your account's voices (*My Voices*); the script remembers it in `voice/manifest.json`, so later runs need no `--voice`.
 
-`voice/manifest.json` also holds the text each clip was recorded from. The app plays a clip only while that is exactly the text on screen; for a sentence with no clip, a text changed since, or a language not recorded, it uses the phone's own voice (Android's in the phone app, the browser's otherwise), as it did before. So a missing or outdated clip is never wrong, only less pleasant. The sentences are listed in `CLIPS` in `voice.js` (15 per language).
+`voice/manifest.json` also holds the text each clip was recorded from. The app plays a clip only while that is exactly the text on screen; for a sentence with no clip, a text changed since, or a language not recorded, it uses the phone's own voice (Android's in the phone app, the browser's otherwise), as it did before. So a missing or outdated clip is never wrong, only less pleasant. The sentences are listed in `CLIPS` in `voice.js` (26 per language).
 
 ## Voice guide
 
@@ -67,6 +68,21 @@ Unlike the rest of the app, it needs internet, and what the person says goes to 
 How the app talks to the agent: messages starting with `[APP]` (`tellGuide` in `app.js`) name the language to speak and carry the on-screen texts in that language, and the prompt tells the agent these come from the app. The agent's tools are `guideTools` in `app.js`; their names must match the ones in ElevenLabs.
 
 In the Android app the guide needs the microphone permission (`phone/android_setup.py` adds it), which Android asks for at the first use.
+
+## Camera guidance
+
+An optional switch on the ready screen, *Use the camera to find each place* (off unless chosen; remembered). With it on, the front places show the person in the front camera, mirrored like a mirror, with the place drawn on their body; the back places keep the drawing, since they need a helper. The phone stands on a stand facing the person.
+
+1. **Once per check, before the first front place:** the person puts the chest piece on the notch at the top of the breastbone and holds it still, then on its lower tip. Every place is worked out from these two points and the shoulders, so the person's size and the way the hand holds the chest piece are taken into account. *Skip* uses average proportions instead.
+2. **Each front place:** a red zone about 2.5 cm across, an arrow from the hand to it, and the way to go in the person's own terms on the picture ("Move it down (6 cm)"). The way is also said aloud, whether or not the instructions are read aloud: by the AI guide, when it is on, which is told the way and the distance and says it in its own words; otherwise by the recorded clips ("Move it down" when further than 6 cm, "A little lower" when close; the phone's voice until the clips are recorded). Held still in the zone for 1.2 s while sound arrives from the device, the recording starts as if *It's in place, start now* had been tapped (after "That's the place. Hold it still." has been said); the button still works. *Show the breastbone again* repeats step 1.
+3. **The sides (Ll, Lr)** depend on how wide the body is, not only on the shoulders: there the camera also takes the body's outline (MediaPipe's segmentation mask, only while a side place is looked for) and puts the place just inside the body's edge at that height, so a broader body gets it further out. The person is asked to lift that arm a little, so the side is seen. Without an outline (arm in the way, too close), average proportions.
+4. **While recording** the camera does no work, and after the check it is switched off.
+
+How: MediaPipe Pose finds the shoulders, MediaPipe Hands the hand (the middle of the index and middle knuckles stands for the chest piece; the same hand is followed from picture to picture, so the free hand is not taken for it). Body coordinates follow the shoulders, so leaning in or out doesn't move the places, and the picture is shown whole, in its own shape. Everything runs on the phone; the picture is never saved or sent (`privacy.html` says so).
+
+Files: MediaPipe's library (`@mediapipe/tasks-vision`, Apache-2.0) comes from npm like ONNX Runtime: `phone/build_web.py` copies it into `vendor/mediapipe/` (the version in `ar/tracker.js` must match `phone/package.json`); the plain-http dev servers fall back to jsDelivr. The two models are committed in `ar/models/`, from Google's MediaPipe model storage (Apache-2.0): `pose_landmarker_lite.task` (float16, v1) and `hand_landmarker.task` (float16, v1). In the Android app the camera needs the CAMERA permission (`phone/android_setup.py` adds it), asked at the first use.
+
+Without a camera, `?fakecam` draws a person whose hand moves where it is asked: the whole guidance runs in a practice run and in `tests/ar.html`.
 
 ## How a screening runs
 

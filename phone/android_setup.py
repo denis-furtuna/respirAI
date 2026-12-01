@@ -5,7 +5,8 @@
 The android/ folder is made fresh on every build (on GitHub) and never committed, so everything that differs from
 Capacitor's template is here, in one place:
   - permissions: Bluetooth "Nearby devices" without location on Android 12+ (location only on 11 and older, which
-    need it to scan), the text-to-speech engine, nothing else
+    need it to scan), the microphone (voice guide) and the camera (camera guidance), only when switched on, the
+    text-to-speech engine, nothing else
   - no backup or phone-to-phone copy of the app's data: the earlier checks stay on this phone
   - icons and splash screen from app/img/icon-512.png, on the app's background colour (dark in dark mode)
   - version: versionCode from RESPIRAI_VERSION_CODE (the GitHub run number), so every build can go to Google Play
@@ -52,6 +53,9 @@ def manifest():
          '    <!-- The voice guide (app/guide.js), only when the person switches it on: the microphone, for the ElevenLabs agent -->\n'
          '    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n'
          '    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n'
+         '    <!-- The camera guidance (app/ar/), only when the person switches it on: the front camera, analysed on the phone -->\n'
+         '    <uses-permission android:name="android.permission.CAMERA" />\n'
+         '    <uses-feature android:name="android.hardware.camera" android:required="false" />\n'
          '    <!-- Spoken instructions: the phone\'s text-to-speech engine -->\n'
          '    <queries>\n'
          '        <intent>\n'

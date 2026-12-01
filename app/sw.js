@@ -4,6 +4,7 @@
 const CACHE = "respirai";
 const APP = ["./", "index.html", "style.css", "app.js", "audio.js", "device.js", "fake-bluetooth.js", "manifest.webmanifest",
   "native.js", "native-bluetooth.js", "voice.js", "guide.js", "guide-config.js", "ai/local.js", "ai/worker.js", "ai/pipeline.js", "mic-test.html", "mic-test.js",
+  "ar/index.js", "ar/geometry.js", "ar/tracker.js",   // the camera guidance; MediaPipe and its models are kept once the camera is first used
   "i18n/index.js", "i18n/en.js", "i18n/ro.js", "i18n/es.js", "i18n/fr.js", "i18n/de.js",
   "img/logo.png", "img/logo-dark.png", "img/lungs.png", "img/lungs-dark.png", "img/favicon.png", "img/icon-192.png"];
 

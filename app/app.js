@@ -7,6 +7,8 @@ import { analyzeHere, healthHere } from "./ai/local.js";
 import { native } from "./native.js";   // null in a browser; the phone app's own Bluetooth, speech... (see native.js)
 import { playClip, preloadVoice, spokenText, stopClip } from "./voice.js";
 import { guide } from "./guide.js";   // the voice guide: an ElevenLabs agent over this flow, when switched on and online
+import { createAr } from "./ar/index.js";   // the camera guidance: where the chest piece is, from the phone's camera
+import { DEFAULT_CAL, plausible } from "./ar/geometry.js";
 
 // n is the contract number (0-6). x/y place the dot on the front or back drawing; names are in i18n/ (point.Tc.title…).
 // Left/right are the patient's: on the front view their left is on the viewer's right.
@@ -46,7 +48,7 @@ const bluetooth = params.has("fakebt") ? (window.fakeBt = fakeBluetooth(Object.f
 // ---------- settings (remembered on this phone, behind the icon; voice is on the "before we start" screen) ----------
 // server "": the AI runs on this phone (ai/local.js), no server or internet needed. An address: that AI server
 // instead (contract 2: ai/server.py, or app/dev/dev_server.py), e.g. the laptop's own address when it serves the app.
-const settings = { server: "", seconds: 12, demo: "", textSize: "100", theme: "auto", voice: false, agent: null, lang: "", welcomed: false, v: 2 };
+const settings = { server: "", seconds: 12, demo: "", textSize: "100", theme: "auto", voice: false, camera: false, agent: null, lang: "", welcomed: false, v: 2 };
 try {
   const saved = JSON.parse(localStorage.getItem("respirai") || "{}");
   if (!saved.v && saved.seconds === 18) delete saved.seconds;   // the old default, never chosen by hand: take the new one
@@ -69,6 +71,7 @@ function saveSettings() {
   document.querySelector('meta[name="theme-color"]').content = theme === "dark" ? "#0b1620" : "#f3f6f9";
   native?.bars(theme);   // the phone app: light or dark status bar icons to match
   $("btnVoice").setAttribute("aria-pressed", settings.voice);
+  $("btnCamera").setAttribute("aria-pressed", settings.camera);
 }
 saveSettings();
 darkSystem.addEventListener("change", saveSettings);
@@ -92,8 +95,8 @@ for (const [id, parse] of [
 // Never while recording: the stethoscope would pick it up.
 // say("point.Tc"): the recorded voice (voice.js; clips made with ElevenLabs by dev/make_voice.mjs) when this sentence
 // has a clip in this language, else the phone's own voice (Android's in the phone app, the browser's otherwise).
-function say(id) {
-  if (!settings.voice) return Promise.resolve();
+function say(id, always = false) {   // always: even with the instructions not read aloud (the camera's directions)
+  if (!settings.voice && !always) return Promise.resolve();
   const text = spokenText(id, t), lang = current();
   return Promise.race([playClip(lang.code, id, text).then((played) => played || speak(text, lang.locale)), sleep(15000)]);
 }
@@ -152,6 +155,104 @@ function showGuide(state) {
 
 // What say(id) says, said by the agent instead (how: the instruction around the text). false: no agent now.
 const tellGuide = (message) => (guideOn ? guide.tell(message) : Promise.resolve(false));
+
+// ---------- the camera guidance (ar/) ----------
+// A switch on the ready screen (settings.camera, off unless chosen; remembered). On, the front places show the person
+// in the camera, mirrored, with the place drawn on their body: once per check they show it their breastbone (the
+// notch at the top, then the tip), then for each place the app says which way to move, and starts the recording once
+// the chest piece has been held still on the place. "It's in place, start now" still works, and the back places keep
+// the drawing. The picture is analysed on the phone (MediaPipe) and never saved or sent. ?fakecam: a drawn person
+// instead of the camera, whose hand goes where it is asked (tests/ar.html, and a practice run without a camera).
+const fakeCam = params.has("fakecam");
+const canCamera = fakeCam || !!navigator.mediaDevices?.getUserMedia;
+const ar = createAr({ box: $("cam"), video: $("camVideo"), canvas: $("camCanvas"), fake: fakeCam });
+if (fakeCam) window.fakeAr = ar;   // the tests look at what it measured
+const HOLD_MS = 1200;   // held still this long on a bone or a place: taken
+let camera = Promise.resolve(false);   // this check's camera: true once it works
+let calStep = null;   // "notch" or "tip" while calibrating
+let cameraStarting = false;   // the camera and MediaPipe are loading (a few seconds the first time)
+let camPoint = false;   // the place on screen is guided by the camera
+
+// The camera and MediaPipe; false (and the drawing instead) if that isn't possible here, said once.
+function openCamera() {
+  cameraStarting = true;
+  return ar.open().finally(() => { cameraStarting = false; }).then(() => true, (e) => {
+    if (e.name === "AbortError") return false;   // switched off again before it had started: nothing to say
+    console.warn("Camera guidance:", e);
+    notice(e.name === "NotAllowedError" || e.name === "SecurityError" ? "cam.denied" : "cam.unavailable");
+    return false;
+  });
+}
+
+// The words on the picture, from what the camera sees now. Calibrating: step; a place: none.
+function camHint(s, step) {
+  const here = !step && s.dir === "here";
+  const text = !s.person ? t("cam.noPerson") : !s.hand ? t("cam.noHand")
+    : step ? t(s.near ? "cam.hold" : "cam.find")
+    : here ? t("cam.here") : t(`cam.${s.dir}`, { n: Math.max(1, Math.round(s.cm)) });
+  $("camHint").classList.toggle("here", here);
+  if ($("camHint").textContent !== text) $("camHint").textContent = text;   // only when it changes: it is read out by screen readers
+}
+
+// Which way to move, out loud, from where the camera sees the chest piece; the hands are busy and the eyes on the
+// picture, so always with the camera, whether or not the instructions are read aloud. With the AI guide, the agent is
+// told the way and the distance and says it in its own words; otherwise the recorded clips (fixed words: "Move it
+// down" when far, "A little lower" when close; the distance is only on screen). When the way changes, not more often
+// than every 2.5 s (5 s for the agent, which talks longer), and not over the place's own instruction.
+const WAY = { up: "up, towards the head", down: "down, towards the feet", left: "to the person's own left", right: "to the person's own right" };
+let saidWay = null, saidAt = 0, placingAt = 0, placeSaying = false, waySaying = Promise.resolve();
+function sayWay(s, code) {
+  if (!s.hand || !s.dir) return;
+  const way = s.dir === "here" ? "here" : `${s.dir}${s.far ? "Far" : ""}`;
+  const now = performance.now(), agent = guideOn && guide.connected;
+  const wait = way === "here" ? 0 : agent ? 5000 : 2500;   // "That's the place" at once, over a direction still being said
+  if (way === saidWay || now - saidAt < wait || placeSaying || (agent && now - placingAt < 4000)) return;
+  saidWay = way;
+  saidAt = now;
+  if (agent) {
+    tellGuide(s.dir === "here"
+      ? "The camera sees the chest piece on the place. Tell the person in a few words to hold it still: the recording starts by itself in a moment."
+      : `The camera sees the chest piece about ${Math.round(s.cm)} cm from "${title(code)}". It has to move ${WAY[s.dir]}. Tell the person in a few words which way to move it.`);
+  } else {
+    waySaying = say(`cam.${way}`, true);
+  }
+}
+
+// Once per check, before its first front place: the notch at the top of the breastbone, then its tip. Resolves when
+// done or skipped (average proportions); session.cal is then set. Stop ends it like everything else.
+async function calibrate() {
+  let skipped = false, notch = null, tip = null;
+  $("btnNow").hidden = true;
+  $("btnCamSkip").hidden = false;
+  $("btnCamSkip").onclick = () => { if (settled()) skipped = skip = true; };
+  try {
+    for (const step of ["notch", "tip"]) {
+      calStep = step;
+      pointTexts();
+      if (settled()) enter($("pointStep"), $("pointTitle"), $("pointWhere"));
+      tellGuide(`Camera setup, step ${step === "notch" ? 1 : 2} of 2. Say this to the person, briefly: "${t(`cam.${step}.where`)}"`)
+        .then((told) => told || cancel || calStep !== step || say(`cam.${step}`));
+      ar.aim(step === "notch" ? { kind: "notch" } : { kind: "tip", notch });
+      let at = null;
+      const done = await countdown(Infinity, () => {
+        const s = ar.status();
+        camHint(s, step);
+        if (s.hand && s.near && s.still >= HOLD_MS) { at = s.at; skip = true; }
+      }, true);
+      if (!done || skipped) break;
+      if (step === "notch") notch = at; else tip = at;
+      if (native) native.vibrate(60); else navigator.vibrate?.(60);
+    }
+  } finally {
+    calStep = null;
+    ar.aim(null);
+    $("btnCamSkip").hidden = true;
+  }
+  if (cancel) return;
+  const cal = notch && tip ? { notch, tip } : null;
+  if (cal && !plausible(cal)) notice("cam.calOff");
+  session.cal = cal && plausible(cal) ? cal : DEFAULT_CAL;
+}
 
 // ---------- device + audio ----------
 let device = null, recording = null, lastAudioAt = 0, batteryWarned = false;
@@ -311,6 +412,7 @@ const keepAwake = () => native ? native.keepAwake(true)
 function away() {
   stopListening();
   hush();
+  if (!running) ar.close();   // a running check stops below, and switches the camera off itself
   if (running && !$("sPoint").hidden) {   // a phone call, or the screen switched off: pause rather than record nothing
     stopSession();
     notice("device.paused");
@@ -340,6 +442,8 @@ async function runSession(codes) {
   keepAwake();
   guideOn = settings.agent === true && settings.voice && micOk && guide.available && navigator.onLine !== false;
   if (guideOn) startGuide();
+  // Started now, waited for at the first front place: the camera and MediaPipe take a moment the first time.
+  camera = settings.camera && canCamera && codes.some((c) => POINTS[c].view === "front") ? openCamera() : Promise.resolve(false);
   try {
     for (const code of codes) if (!cancel) await recordPoint(code);
     if (!cancel) {
@@ -357,14 +461,29 @@ async function runSession(codes) {
     send(CMD.idle);
     if (!finished) hush();   // a finished check has just started saying its result: let it speak
     pointCode = null;
-    $("sPoint").classList.remove("breathing");
+    ar.close();   // the camera is off whenever no check is running
+    camera = Promise.resolve(false);
+    camPoint = false;
+    $("sPoint").classList.remove("breathing", "camera");
     if (!finished) !device ? show("sConnect") : remaining().length ? showReady() : showResults();
   }
 }
 
 let pointCode = null;   // the place being recorded
-function pointTexts(code) {
+function pointTexts(code = pointCode) {
+  if (calStep) {   // the camera calibration, before the first front place
+    $("pointStep").textContent = t("cam.setup", { n: calStep === "notch" ? 1 : 2 });
+    $("pointTitle").textContent = t(`cam.${calStep}.title`);
+    $("pointWhere").textContent = t(`cam.${calStep}.where`);
+    return;
+  }
   $("pointStep").textContent = t("point.step", { n: places().indexOf(code) + 1, total: places().length });
+  // With the camera, a side place also needs the arm up a little: the camera then sees how far out the side is.
+  if (camPoint && (code === "Ll" || code === "Lr")) {
+    $("pointTitle").textContent = title(code);
+    $("pointWhere").textContent = `${t(`point.${code}.where`)} ${t(`cam.arm.${code}`)}`;
+    return;
+  }
   $("pointTitle").textContent = title(code);
   $("pointWhere").textContent = t(`point.${code}.where`);
 }
@@ -376,18 +495,63 @@ async function recordPoint(code) {
   pointTexts(code);
   $("progress").innerHTML = places().map((c) => `<i class="${c === code ? "now" : session.results[c] ? "done" : ""}"></i>`).join("");
   drawBody($("body"), p.view, (c) => (c === code ? "here" : ""));
-  if (settled()) enter($("pointStep"), $("pointTitle"), $("pointWhere"), $("body"));   // the next place (the first comes in with the screen)
-  tellGuide(`Place ${places().indexOf(code) + 1} of ${places().length}: "${title(code)}". Where: "${t(`point.${code}.where`)}" `
-    + "Tell the person where to put the chest piece, then ask them to say when it is in place.")
-    .then((told) => told || cancel || pointCode !== code || say(`point.${code}`));
+  // The camera for the front places, once it works (it may still be starting for the first one: said on its picture,
+  // with Stop working); the drawing otherwise.
+  if (p.view === "front" && cameraStarting) {
+    $("sPoint").classList.add("camera");
+    $("camHint").classList.remove("here");
+    $("camHint").textContent = t("cam.starting");
+    $("btnNow").hidden = true;
+  }
+  const useCam = p.view === "front" && (await orStop(camera)) === true && !cancel;
+  if (cancel) return;
+  $("sPoint").classList.toggle("camera", useCam);
+  camPoint = useCam;
+  $("camHint").textContent = "";
+  let placed = false;
+  for (let again = true; again;) {   // again: "Show the breastbone again", then this place
+    again = false;
+    if (useCam && !session.cal) {
+      await calibrate();
+      if (cancel) return;
+    }
+    pointTexts(code);
+    if (settled()) enter($("pointStep"), $("pointTitle"), $("pointWhere"), useCam ? $("cam") : $("body"));   // the next place (the first comes in with the screen)
+    placeSaying = true;   // the camera's directions wait for the place's own instruction
+    tellGuide(`Place ${places().indexOf(code) + 1} of ${places().length}: "${title(code)}". Where: "${$("pointWhere").textContent}" `
+      + "Tell the person where to put the chest piece, then ask them to say when it is in place.")
+      .then((told) => told || cancel || pointCode !== code || say(`point.${code}`))
+      .finally(() => { placeSaying = false; });
 
-  // 1. The chest piece is placed. No clock: it waits for "start now", or for the voice guide to hear it's in place.
-  $("btnNow").hidden = false;
-  $("breath").style.transform = "scale(0.62)";
-  byVoice = false;
-  const placed = await countdown(Infinity, () => dial(t("point.ready"), t("point.readySub"), 0), true);
-  $("btnNow").hidden = true;
+    // 1. The chest piece is placed. No clock: it waits for "start now", or for the voice guide to hear it's in place,
+    //    or (with the camera) for the chest piece to be held still on the place while sound arrives from the device.
+    $("btnNow").hidden = false;
+    $("btnRecal").hidden = !useCam;
+    $("btnRecal").onclick = () => { if (settled()) again = skip = true; };
+    $("breath").style.transform = "scale(0.62)";
+    byVoice = false;
+    if (useCam) {
+      const front = places().filter((c) => POINTS[c].view === "front");
+      ar.aim({ kind: "spot", code, cal: session.cal, marks: front.map((c) => ({ code: c, done: !!session.results[c] })) });
+      saidWay = null;
+      placingAt = performance.now();
+    }
+    placed = await countdown(Infinity, () => {
+      dial(t("point.ready"), t("point.readySub"), 0);
+      if (!useCam) return;
+      const s = ar.status();
+      camHint(s);
+      sayWay(s, code);
+      const hearing = performance.now() - lastAudioAt < 1000 || !!settings.demo;
+      if (s.dir === "here" && s.still >= HOLD_MS && hearing) skip = true;   // on the place, held still, sound coming: as if "start now" was tapped
+    }, true);
+    if (useCam) ar.aim(null);   // no camera work while recording: the phone's attention goes to the sound
+    $("btnNow").hidden = $("btnRecal").hidden = true;
+    if (again && !cancel) session.cal = null;
+  }
   if (!placed) return;
+  if (useCam) await orStop(Promise.race([waySaying, sleep(3000)]));   // "Hold it still" ends before anything is recorded
+  if (cancel) return;
   // One practice breath per check, before its first recording: once the rhythm is known, later places (and a
   // Continue or Record again) start recording with the first breath.
   const practice = !session.practised;
@@ -588,6 +752,8 @@ function showReady() {
   $("step2").innerHTML = t("ready.step2", { n: settings.seconds });
   $("btnQuick").hidden = partial;   // a quick test would start over and lose the places already recorded
   $("btnVoice").hidden = settings.agent === true;   // with the AI guide there is nothing to switch: it speaks (and reads, if it goes away)
+  $("btnCamera").hidden = !canCamera;
+  $("cameraHint").hidden = !canCamera || !settings.camera;
   $("readyNote").hidden = !settings.demo;
   $("readyNote").textContent = settings.demo ? t("ready.demo", { case: t(`case.${settings.demo}`) }) : "";
   show("sReady");
@@ -855,6 +1021,23 @@ $("btnVoice").addEventListener("click", () => {
     guideOn = false;
     hush();
   }
+});
+// The camera guidance. On: the camera is asked for now, at the tap (and MediaPipe loaded once, so the first place
+// doesn't wait), then switched off again until a check starts. Refused or impossible here: the switch goes back off.
+$("btnCamera").addEventListener("click", () => {
+  settings.camera = !settings.camera;
+  saveSettings();
+  showReady();
+  if (!settings.camera) return;
+  if (noticeShown[0]?.startsWith("cam.")) notice();
+  openCamera().then((ok) => {
+    if (!running) ar.close();
+    if (!ok && !running) {
+      settings.camera = false;
+      saveSettings();
+      if (!$("sReady").hidden) showReady();
+    }
+  });
 });
 $("btnGuideMic").addEventListener("click", () => guide.toggleMic());
 // The AI guide's own screen. Yes: the agent guides the checks of this visit; it needs the microphone, asked for here, at

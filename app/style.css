@@ -169,6 +169,18 @@ main { max-width: 520px; margin: 0 auto; padding: 12px 20px 28px; }
 #dialMain.word { font-size: 1.35rem; line-height: 1.15; }
 #dialSub { font-size: 0.8rem; color: var(--muted); margin-top: 6px; }
 
+/* The camera guidance (ar/): in place of the drawing for the front places, the whole width; gone while breathing. */
+.cam { display: none; position: relative; width: 100%; aspect-ratio: 3 / 4; max-height: 56dvh; border-radius: 18px; overflow: hidden; background: #0b1620; }
+#sPoint.camera .cam { display: block; }
+#sPoint.camera:not(.breathing) .stage { grid-template-columns: 1fr; padding: 8px; }
+#sPoint.camera .body, #sPoint.camera .dial, #sPoint.breathing .cam { display: none; }
+#sPoint.camera.breathing .dial { display: block; }
+.cam video, .cam canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transform: scaleX(-1); }   /* like a mirror; the whole picture (ar/index.js sets the box to its shape) */
+.cam-badge { position: absolute; top: 10px; left: 10px; padding: 4px 10px; border-radius: 999px; background: rgb(0 0 0 / 0.55); color: #fff; font-size: 0.8rem; font-weight: 600; }
+.cam-hint { position: absolute; left: 10px; right: 10px; bottom: 10px; padding: 10px 14px; border-radius: 14px; background: rgb(0 0 0 / 0.62); color: #fff; font-weight: 600; text-align: center; line-height: 1.3; }
+.cam-hint:empty { display: none; }
+.cam-hint.here { background: rgb(29 122 76 / 0.9); }
+
 .signal { display: flex; align-items: center; gap: 12px; font-size: 0.95rem; color: var(--muted); }
 .signal canvas { width: 96px; height: 32px; color: var(--primary); flex: none; }
 .signal.none { color: var(--here); font-weight: 600; }

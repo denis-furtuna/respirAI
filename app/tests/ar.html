@@ -1,0 +1,160 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>camera guidance test</title>
+<!-- The camera guidance (ar/): its geometry, then whole checks with the drawn person (?fakecam): the switch, the breastbone calibration, the recording starting by itself on each front place, the drawing for the back, skipping the calibration, Stop, and a camera that isn't allowed. Run with app/tests/run.py. -->
+<pre id="out">running</pre>
+<iframe id="app" style="width:390px;height:844px"></iframe>
+<script type="module">
+import { DEFAULT_CAL, EDGE_INSET, SPOTS, STERNUM_CM, Steady, bodyEdge, bodyFrame, guidance, handPoint, plausible, spot, sternum, toBody, toImage } from "/ar/geometry.js";
+const out = [];
+const check = (name, ok, extra = "") => out.push(`${ok ? "PASS" : "FAIL"} ${name} ${extra}`);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const near = (x, y, tol = 1e-6) => Math.abs(x - y) <= tol;
+
+// --- geometry ---
+const W = 640, H = 480;
+const pose = (left, right, visibility = 0.99) => { const p = Array.from({ length: 33 }, () => ({ x: 0, y: 0, visibility: 0 })); p[11] = { x: left.x / W, y: left.y / H, visibility }; p[12] = { x: right.x / W, y: right.y / H, visibility }; return p; };
+const f = bodyFrame(pose({ x: 440, y: 150 }, { x: 200, y: 150 }), W, H);
+check("body frame: between the shoulders, a shoulder width long, pointing to the picture's right", near(f.o.x, 320) && near(f.o.y, 150) && near(f.u.x, 240) && near(f.u.y, 0) && near(f.v.y, 240));
+const swapped = bodyFrame(pose({ x: 200, y: 150 }, { x: 440, y: 150 }), W, H);
+check("shoulders told apart by where they are, not by MediaPipe's left/right", near(swapped.u.x, 240));
+check("a shoulder not seen → no body", bodyFrame(pose({ x: 440, y: 150 }, { x: 200, y: 150 }, 0.2), W, H) === null && bodyFrame(null, W, H) === null);
+const p = { x: 371, y: 222 }, back = toImage(f, toBody(f, p));
+check("picture → body → picture", near(back.x, p.x) && near(back.y, p.y));
+const tilted = bodyFrame(pose({ x: 437, y: 190 }, { x: 203, y: 140 }), W, H);   // leaning to one side
+check("body coordinates follow a lean", Math.abs(toBody(tilted, toImage(tilted, { a: 0.2, b: 0.5 })).b - 0.5) < 1e-9);
+const al = spot(DEFAULT_CAL, "Al"), ar = spot(DEFAULT_CAL, "Ar");
+check("upper chest left: on the person's left, which is the picture's right", al.a > 0 && toImage(f, al).x > f.o.x && ar.a < 0 && toImage(f, ar).x < f.o.x);
+check("base of the neck above the sides, the sides lower than the upper chest", spot(DEFAULT_CAL, "Tc").b < al.b && spot(DEFAULT_CAL, "Ll").b > al.b);
+check("on the place → here", guidance(DEFAULT_CAL, "Al", al).dir === "here");
+const L = sternum(DEFAULT_CAL).length, cm = L / STERNUM_CM;
+const above = guidance(DEFAULT_CAL, "Al", { a: al.a, b: al.b - 5 * cm });
+check("5 cm too high → down, 5 cm", above.dir === "down" && near(above.cm, 5, 1e-9), above.dir + " " + above.cm.toFixed(2));
+check("too far to the person's right → left", guidance(DEFAULT_CAL, "Al", { a: al.a - 6 * cm, b: al.b }).dir === "left");
+check("too low → up; too far left → right", guidance(DEFAULT_CAL, "Lr", { a: spot(DEFAULT_CAL, "Lr").a, b: spot(DEFAULT_CAL, "Lr").b + 0.2 }).dir === "up" && guidance(DEFAULT_CAL, "Tc", { a: 0.2, b: spot(DEFAULT_CAL, "Tc").b }).dir === "right");
+check("2 cm off is still the place (a zone, not a point)", guidance(DEFAULT_CAL, "Tc", { a: 2 * cm, b: spot(DEFAULT_CAL, "Tc").b }).dir === "here");
+const long = { notch: { a: 0, b: 0.1 }, tip: { a: 0, b: 0.7 } };
+check("a longer breastbone puts the sides lower", spot(long, "Ll").b > spot(DEFAULT_CAL, "Ll").b + 0.05);
+check("plausible calibrations only", plausible(DEFAULT_CAL) && plausible(long) && !plausible({ notch: { a: 0, b: 0.5 }, tip: { a: 0, b: 0.1 } })
+  && !plausible({ notch: { a: 0, b: 0.1 }, tip: { a: 0, b: 0.2 } }) && !plausible({ notch: { a: 0.5, b: 0.1 }, tip: { a: 0.5, b: 0.6 } }));
+const hand = Array.from({ length: 21 }, (_, i) => ({ x: (100 + i) / W, y: 200 / H }));
+check("the hand: the middle of the index and middle knuckles", near(handPoint(hand, W, H).x, 107.5) && near(handPoint(hand, W, H).y, 200));
+const broad = { Ll: 0.7, Lr: -0.7 };
+check("a broader body: its sides further out (just inside the outline)", near(spot(DEFAULT_CAL, "Ll", broad).a, 0.7 - EDGE_INSET, 1e-9) && near(spot(DEFAULT_CAL, "Lr", broad).a, -0.7 + EDGE_INSET, 1e-9)
+  && spot(DEFAULT_CAL, "Ll", broad).a > spot(DEFAULT_CAL, "Ll").a + 0.1);
+check("no outline measured: average proportions; the upper places don't depend on it", near(spot(DEFAULT_CAL, "Ll", {}).a, SPOTS.Ll.side, 1e-9) && near(spot(DEFAULT_CAL, "Al", broad).a, spot(DEFAULT_CAL, "Al").a, 1e-9));
+check("an outline beyond belief is held to a body's range", spot(DEFAULT_CAL, "Ll", { Ll: 3 }).a < 0.85);
+const wide = (x, y) => Math.abs(x - 320) < 0.66 * 240 && y > 140;   // a torso 0.66 shoulder widths each side
+const edgeL = bodyEdge(f, wide, { a: 0, b: 0.5 }, 1, W, H), edgeR = bodyEdge(f, wide, { a: 0, b: 0.5 }, -1, W, H);
+check("the body's edge from its outline, both sides", Math.abs(edgeL - 0.66) < 0.03 && Math.abs(edgeR - 0.66) < 0.03, `${edgeL?.toFixed(3)} ${edgeR?.toFixed(3)}`);
+check("an outline that runs off the picture → not measured", bodyEdge(f, () => true, { a: 0, b: 0.5 }, 1, W, H) === null);
+const hanging = [{ a: 0.5, b: 0 }, { a: 0.72, b: 0.8 }, { a: 0.74, b: 1.45 }], lifted = [{ a: 0.5, b: 0 }, { a: 0.6, b: -0.45 }, { a: 0.4, b: -0.9 }];
+const withArm = (x, y) => wide(x, y) || (x > 320 && x < 320 + 0.82 * 240 && y > 140);   // the arm against the side, out to the elbow
+const elbow = bodyEdge(f, withArm, { a: 0, b: 0.5 }, 1, W, H), hung = bodyEdge(f, withArm, { a: 0, b: 0.5 }, 1, W, H, hanging), up = bodyEdge(f, wide, { a: 0, b: 0.5 }, 1, W, H, lifted);
+check("an arm hanging against the side: the outline goes round the elbow, so no edge is taken", elbow > 0.78 && hung === null, `${elbow?.toFixed(3)} ${hung}`);
+check("…the arm lifted: the side's own edge", Math.abs(up - 0.66) < 0.03, up?.toFixed(3));
+check("far (more than 6 cm) or close: two ways of saying it", guidance(DEFAULT_CAL, "Al", { a: al.a, b: al.b - 10 * cm }).far && !guidance(DEFAULT_CAL, "Al", { a: al.a, b: al.b - 4 * cm }).far);
+const st = new Steady();
+for (let t = 0; t <= 1000; t += 100) st.push(t, { a: 0.3, b: 0.2 + (t < 400 ? 0.2 : 0) });
+check("still: how long the hand has stayed put", st.for() === 600, st.for());
+
+// --- whole checks with the drawn person ---
+localStorage.setItem("respirai-agent", "off");   // the AI guide has its own suite
+localStorage.setItem("respirai", JSON.stringify({ server: location.origin, seconds: 5, demo: "", welcomed: true, lang: "en" }));
+const frame = document.getElementById("app");
+const load = (src) => { frame.src = src; return new Promise((r) => (frame.onload = r)); };
+await load("/index.html?fakecam");
+let d = frame.contentDocument, $ = (id) => d.getElementById(id);
+const visible = (id) => !$(id).hidden;
+const cam = () => $("sPoint").classList.contains("camera") && frame.contentWindow.getComputedStyle($("sPoint")).display !== "none";
+async function until(test, ms = 20000) {
+  for (let t = 0; t < ms && !test(); t += 100) await sleep(100);
+  return test();
+}
+await sleep(300);
+$("btnPractice").click();
+await until(() => visible("sReady"));
+check("ready screen: the camera switch, off unless chosen", visible("btnCamera") && $("btnCamera").getAttribute("aria-pressed") === "false" && !visible("cameraHint"));
+$("btnCamera").click();
+await sleep(300);
+check("switched on: says the picture stays on the phone", $("btnCamera").getAttribute("aria-pressed") === "true" && visible("cameraHint") && /stays on this phone/.test($("cameraHint").textContent), $("cameraHint").textContent);
+await sleep(500);
+// What is said aloud: the instructions are not read aloud (that switch is off), but the camera's directions are.
+const w = frame.contentWindow, spoken = [];
+w.speechSynthesis.speak = (u) => { spoken.push(u.text); setTimeout(() => u.onend?.(), 300); };
+$("btnBegin").click();
+await until(() => $("pointTitle").textContent === "Top of the breastbone");
+check("first place: the camera instead of the drawing, calibration first", cam() && $("pointStep").textContent === "Camera setup, step 1 of 2" && $("pointTitle").textContent === "Top of the breastbone"
+  && visible("btnCamSkip") && !visible("btnNow"), $("pointStep").textContent + " / " + $("pointTitle").textContent);
+check("…marked as staying on the phone", d.querySelector(".cam-badge").textContent === "Only on this phone" && frame.contentWindow.getComputedStyle($("cam")).display === "block");
+await sleep(400);
+check("the hint says what to do", $("camHint").textContent.length > 0, $("camHint").textContent);
+check("notch found (held still) → the tip", await until(() => $("pointTitle").textContent === "Bottom of the breastbone"), $("pointTitle").textContent);
+check("tip found → the first place, its directions on the picture", await until(() => $("pointTitle").textContent === "Base of the neck") && cam() && visible("btnNow") && !visible("btnCamSkip"), $("pointTitle").textContent);
+check("the calibration was taken (not average sizes)", !visible("notice"), $("notice").textContent);
+const ways = new Set();
+const started = await until(() => { ways.add($("camHint").textContent); return $("sPoint").classList.contains("breathing"); });
+check("held still on the place → the recording starts by itself", started && /Practice breath|seconds left/.test($("dialSub").textContent), $("dialSub").textContent);
+check("on the way: which way and how far, then 'that's the place'", [...ways].some((w) => /^Move it (up|down|to your (left|right)) \(\d+ cm\)$/.test(w)) && ways.has("That's the place. Hold it still."), [...ways].join(" | "));
+check("the directions are said aloud, though the instructions aren't read", spoken.some((s) => /^(Move it (up|down|to your (left|right))|A little (higher|lower|to your (left|right)))\.$/.test(s)) && spoken.includes("That's the place. Hold it still.")
+  && !spoken.some((s) => s.startsWith("Base of the neck")), spoken.join(" | "));
+check("while breathing: no camera picture, the breathing circle", frame.contentWindow.getComputedStyle($("cam")).display === "none" && frame.contentWindow.getComputedStyle($("dial")).display !== "none");
+check("next place: the camera again, no second calibration", await until(() => $("pointTitle").textContent === "Upper chest, left" && !$("sPoint").classList.contains("breathing")) && cam(), $("pointTitle").textContent);
+let autos = 1;
+for (const next of ["Upper chest, right", "Left side", "Right side"]) {
+  if (await until(() => $("pointTitle").textContent === next)) autos++;
+  if (next === "Left side") {
+    check("a side place with the camera: lift the arm", /Lift your left arm a little/.test($("pointWhere").textContent), $("pointWhere").textContent);
+    await sleep(500);
+    check("…while the arm still hangs against the side, no edge (it would be the elbow)", !(w.fakeAr.edges().Ll > 0), w.fakeAr.edges().Ll?.toFixed(3));
+    await until(() => w.fakeAr.edges().Ll > 0);
+    check("…the body's outline measured there: a broad body, the place further out", Math.abs(w.fakeAr.edges().Ll - 0.62) < 0.04, w.fakeAr.edges().Ll?.toFixed(3));
+  }
+}
+check("every front place started by itself", autos === 4, autos + " of 4");
+check("the back: the drawing again, and the button", await until(() => $("pointTitle").textContent === "Upper back, left") && !cam() && visible("btnNow")
+  && frame.contentWindow.getComputedStyle($("body")).display !== "none", $("pointTitle").textContent);
+for (let i = 0; i < 200 && !visible("sResults"); i++) {
+  if (visible("sPoint") && !$("btnNow").hidden) $("btnNow").click();
+  await sleep(300);
+}
+check("all 7 places → results", visible("sResults") && d.querySelectorAll("#resultList li").length === 7);
+check("camera off after the check", !cam() && $("camVideo").srcObject === null);
+
+// A new check calibrates again; skipping it uses average sizes; Stop ends it at once.
+$("btnRestart").click(); await sleep(500); $("btnRestart").click(); await sleep(500);
+$("btnQuick").click();
+check("a new check (quick test): calibration again", await until(() => $("pointTitle").textContent === "Top of the breastbone"));
+await sleep(500);
+$("btnCamSkip").click();
+check("skipped → the place, with average sizes", await until(() => $("pointTitle").textContent === "Upper chest, left") && cam() && visible("btnNow"), $("pointTitle").textContent);
+await sleep(300);
+check("'Show the breastbone again' while placing", visible("btnRecal") && $("btnRecal").textContent === "Show the breastbone again");
+$("btnRecal").click();
+check("…goes back to the breastbone", await until(() => $("pointTitle").textContent === "Top of the breastbone", 3000) && !visible("btnRecal"));
+check("…then the place again", await until(() => $("pointTitle").textContent === "Upper chest, left" && visible("btnNow")), $("pointTitle").textContent);
+$("btnStop").click();
+check("Stop → back to ready, camera off", await until(() => visible("sReady"), 3000) && !cam());
+
+// Remembered: the switch stays on after a reload.
+await load("/index.html?" + Math.random());
+d = frame.contentDocument;
+await sleep(300);
+d.getElementById("btnPractice").click();
+await until(() => !d.getElementById("sReady").hidden);
+check("the choice is remembered", d.getElementById("btnCamera").getAttribute("aria-pressed") === "true");
+
+// A real camera that isn't allowed: said once, the switch goes back off, the check uses the drawing.
+d.getElementById("btnCamera").click();   // off
+frame.contentWindow.navigator.mediaDevices.getUserMedia = async () => { throw new frame.contentWindow.DOMException("no", "NotAllowedError"); };
+d.getElementById("btnCamera").click();   // on: asks, refused
+await sleep(800);
+check("camera refused → said, and the switch goes back off", !d.getElementById("notice").hidden && /camera isn't allowed/.test(d.getElementById("notice").textContent)
+  && d.getElementById("btnCamera").getAttribute("aria-pressed") === "false", d.getElementById("notice").textContent);
+d.getElementById("btnBegin").click();
+await sleep(1500);
+check("…and the check shows the drawing", d.getElementById("pointTitle").textContent === "Base of the neck" && !d.getElementById("sPoint").classList.contains("camera"));
+d.getElementById("btnStop").click();
+
+document.getElementById("out").textContent = out.join("\n") + "\nDONE";
+</script>

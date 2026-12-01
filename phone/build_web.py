@@ -1,4 +1,4 @@
-"""Puts the web app together for shipping: app/ without its tests and dev tools, plus ONNX Runtime Web from npm.
+"""Puts the web app together for shipping: app/ without its tests and dev tools, plus ONNX Runtime Web and MediaPipe from npm.
 
     python phone/build_web.py phone/www          for the Android app (Capacitor's webDir; then the plugins bundle)
     python phone/build_web.py site --pages       for GitHub Pages (also: .nojekyll)
@@ -16,6 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "app"
 ORT = ROOT / "phone" / "node_modules" / "onnxruntime-web"
 ORT_FILES = ["ort.wasm.min.mjs", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm"]   # the plain WebAssembly build
+MP = ROOT / "phone" / "node_modules" / "@mediapipe" / "tasks-vision"
+MP_FILES = ["vision_bundle.mjs", "wasm/vision_wasm_internal.js", "wasm/vision_wasm_internal.wasm"]   # the SIMD build: every phone Chrome has it
 SKIP = {"tests", "dev", "__pycache__", "vendor", "native"}   # vendor/ and native/ are made here and by esbuild
 
 
@@ -33,6 +35,11 @@ def main():
     have = json.loads((ORT / "package.json").read_text(encoding="utf-8"))["version"]
     if want != have:
         sys.exit(f"app/ai/worker.js wants onnxruntime-web {want}, phone/package.json installs {have}: make them the same.")
+    # MediaPipe, for the camera guidance: the same check against app/ar/tracker.js.
+    mp_want = re.search(r'MP_VERSION = "([^"]+)"', (APP / "ar" / "tracker.js").read_text(encoding="utf-8")).group(1)
+    mp_have = json.loads((MP / "package.json").read_text(encoding="utf-8"))["version"]
+    if mp_want != mp_have:
+        sys.exit(f"app/ar/tracker.js wants @mediapipe/tasks-vision {mp_want}, phone/package.json installs {mp_have}: make them the same.")
 
     if out.exists():
         shutil.rmtree(out)
@@ -44,11 +51,15 @@ def main():
     for name in ["LICENSE", "ThirdPartyNotices.txt"]:   # MIT; shipped with the copy
         if (ORT / name).exists():
             shutil.copy2(ORT / name, vendor / name)
+    mp = out / "vendor" / "mediapipe"
+    for name in MP_FILES:   # Apache-2.0; the package ships no separate licence file
+        (mp / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(MP / name, mp / name)
     if args.pages:
         (out / ".nojekyll").write_text("")   # serve every file as it is
     model = "model: " + ("yes" if (out / "model" / "resp_cnn.onnx").exists() else "none (dummy answers)")
     size = sum(f.stat().st_size for f in out.rglob("*") if f.is_file()) // 1024
-    print(f"{out}: {size} KB, onnxruntime-web {have}, {model}")
+    print(f"{out}: {size} KB, onnxruntime-web {have}, @mediapipe/tasks-vision {mp_have}, {model}")
 
 
 if __name__ == "__main__":

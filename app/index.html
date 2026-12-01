@@ -92,6 +92,11 @@
       <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>
       <span data-t="ready.voice">Read the instructions aloud</span><i class="switch"></i>
     </button>
+    <button id="btnCamera" class="toggle" aria-pressed="false" hidden>
+      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8.5h3.5l2-2.5h6l2 2.5h3.5v10.5h-17z"/><circle cx="12" cy="13.5" r="3.5"/></svg>
+      <span data-t="ready.camera">Use the camera to find each place</span><i class="switch"></i>
+    </button>
+    <p id="cameraHint" class="hint" data-t="ready.cameraHint" hidden></p>
     <p id="readyNote" class="note" hidden></p>
     <div class="spacer"></div>
     <button id="btnBegin" class="btn primary">Begin</button>
@@ -105,6 +110,13 @@
     <p id="pointWhere" class="lead"></p>
     <div class="stage">
       <svg id="body" class="body" viewBox="0 0 160 190" role="img" data-t-label="point.bodyLabel"></svg>
+      <!-- the camera guidance (ar/): the picture mirrored like a mirror, the place drawn on the body -->
+      <div id="cam" class="cam">
+        <video id="camVideo" playsinline muted></video>
+        <canvas id="camCanvas" aria-hidden="true"></canvas>
+        <span class="cam-badge" data-t="cam.local">Only on this phone</span>
+        <p id="camHint" class="cam-hint" aria-live="polite"></p>
+      </div>
       <div id="dial" class="dial">
         <svg viewBox="0 0 200 200" aria-hidden="true">
           <circle class="track" cx="100" cy="100" r="92"/>
@@ -121,6 +133,8 @@
     <div class="spacer"></div>
     <button id="btnGuideMic" class="guide-chip" hidden></button>
     <button id="btnNow" class="btn primary" data-t="point.now">It's in place, start now</button>
+    <button id="btnCamSkip" class="btn secondary" data-t="cam.skip" hidden>Skip: use average sizes</button>
+    <button id="btnRecal" class="btn link" data-t="cam.redo" hidden>Show the breastbone again</button>
     <button id="btnStop" class="btn link" data-t="point.stop">Stop</button>
   </section>
 
