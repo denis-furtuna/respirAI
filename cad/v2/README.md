@@ -39,13 +39,16 @@ Every STL is already in its print orientation.
 
 ## Fit tests: print these first
 
-`python fit_tests.py` cuts small pieces out of the real parts, so a component that fits a test piece fits the enclosure. Together they take about 15 cm³ of PLA. Print them in black with the plate B settings below, and support only the port panel.
+`python fit_tests.py` cuts small pieces out of the real parts, so a component that fits a test piece fits the enclosure. Everything is on one plate, `out/tests/fit-tests-plate.3mf`: 20 objects, about 17 cm³ of PLA. Print it in black with the plate B settings below. Turn supports on only for the object `T1-port-panel` (tree, build plate only).
 
 | Piece | What goes in | Check |
 |---|---|---|
 | `out/tests/T1-port-panel.stl` (the real port panel) and `T1-port-end-base.stl` (the base's ridge, XIAO post and AD8232 posts, on thin strips) | XIAO with the Dupont plugs, AD8232, switch | The panel's groove sits on the ridge. The XIAO's end goes in the recess, its other end in the slotted post, and a USB-C cable plugs in all the way. The ECG jack goes through its hole and an ECG cable plugs in all the way. The AD8232 holes go over the pegs. The switch knob slides its full travel. |
 | `T2-sensor-pad.stl` (the real sensor pad) | MAX30102 | The board slides down the rails to the stop, and the optical part is centred in the window. |
 | `T3-screw-column.stl` and `T3-screw-seat.stl` | one M3×14 | The head sits flush in the seat, and the screw cuts its thread into the column without splitting it. |
+| `capsule-grip-1/2/3-top/bottom.stl`: the capsule up to the stem's tip, with barb clearance 0.10, 0.20 and 0.30 mm (1, 2, 3 teeth) | the stem, two pieces of filament as pins | Close each pair round the barbs. The right one closes with no gap, does not turn on the stem, and does not slide toward the tip. Set `FIT` in `capsule.py` to its value. |
+| `capsule-mic-1/2/3-top/bottom.stl`: the capsule's board seat, with clearance 0.15, 0.25 and 0.35 mm round the board (1, 2, 3 teeth) | the mic board, wires soldered | Close each pair round the board, held by hand. The right one takes the board without forcing, with the soldered pins in the pocket, and does not let it rattle. Set `MIC_CLEAR` to its value. |
+| `pin-test.stl` | a piece of 1.75 mm filament | Find the hole that grips the filament firmly without splitting (1 to 6 notches = +0.00 to +0.25 mm), and set `PIN_FIT`. |
 | `T4-head-base.stl` and `T4-key.stl` (the real key) | the bare chest piece, with felt | The waist slides along the slot into the round hole, the key slides in behind it, and the small head rests on the felt ring. The plate-thick bar under the stem only holds this piece together; the enclosure does not have it. |
 
 The port panel, sensor pad and key are final parts, so keep them if they fit. Report what is tight or loose, measured if you can; the fix is a value at the top of `enclosure.py`.

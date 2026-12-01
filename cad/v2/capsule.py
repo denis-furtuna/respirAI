@@ -189,6 +189,50 @@ def pin_test():
     return strip
 
 
+GRIP_FITS = (0.10, 0.20, 0.30)      # FIT for the three grip tests, marked with 1, 2, 3 teeth
+MIC_CLEARS = (0.15, 0.25, 0.35)     # MIC_CLEAR for the three board tests
+
+
+def _teeth(m, k):
+    """k small teeth on the bed at the piece's low-x end, so the variants can be told apart."""
+    from shapely.geometry import LineString, Polygon as P
+    sec = P()
+    for pts in m.slice(0.3).to_polygons():
+        sec = sec.symmetric_difference(P(pts))
+    cut = sec.intersection(LineString([(0.4, -50), (0.4, 50)]))
+    seg = max(getattr(cut, "geoms", [cut]), key=lambda q: q.length)
+    ylo, yhi = seg.bounds[1], seg.bounds[3]
+    y = (ylo + yhi) / 2 - (k - 1) * 0.7
+    return m + v1.union([v1.cube(-1.2, 0.8, y + i * 1.4 - 0.45, y + i * 1.4 + 0.45, 0.0, 1.0) for i in range(k)])
+
+
+def fit_test_pieces():
+    """Short pieces of the capsule in three clearances each, to pick the right ones in one print:
+    the grip on the barbs (everything up to the stem's tip), and the board's seat (from the solder
+    pocket back). Each pair of halves is held round the stem or the board by hand."""
+    global FIT, MIC_CLEAR
+    keep = FIT, MIC_CLEAR
+    x0, big = K.HEAD_MID_D / 2, 200.0
+    out = []
+    try:
+        for k, f in enumerate(GRIP_FITS, start=1):
+            FIT = f
+            p = build()
+            for side in ("top", "bottom"):
+                m = p[side] ^ v1.cube(-big, x0 + U_TIP - 0.3, -big, big, -big, big)
+                out.append((f"capsule-grip-{k}-{side}", _teeth(print_pose_half(m, side == "top"), k)))
+        FIT = keep[0]
+        for k, c in enumerate(MIC_CLEARS, start=1):
+            MIC_CLEAR = c
+            p = build()
+            for side in ("top", "bottom"):
+                m = p[side] ^ v1.cube(x0 + U_MIC0 - SOLDER - 1.2, big, -big, big, -big, big)
+                out.append((f"capsule-mic-{k}-{side}", _teeth(print_pose_half(m, side == "top"), k)))
+    finally:
+        FIT, MIC_CLEAR = keep
+    return out
+
+
 def checks(parts):
     ok = True
     def report(cond, text):

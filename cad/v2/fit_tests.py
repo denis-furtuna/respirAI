@@ -105,6 +105,36 @@ def picture(t, comp):
     im.save(OUT / "fit-tests.png")
 
 
+def write_3mf(path, named, bed=256.0, gap=6.0):
+    """Lay the pieces out in rows on the bed and write them as separate objects of one 3MF plate."""
+    import zipfile
+    objs, items, x, y, row_h = [], [], gap, gap, 0.0
+    for i, (name, m) in enumerate(named, start=1):
+        x0, y0, z0, x1, y1, z1 = m.bounding_box()
+        w, d = x1 - x0, y1 - y0
+        if x + w > bed - gap:
+            x, y, row_h = gap, y + row_h + gap, 0.0
+        assert y + d <= bed - gap, "the pieces do not fit on one plate"
+        tm = G.to_trimesh(m.translate([x - x0, y - y0, -z0]))
+        x, row_h = x + w + gap, max(row_h, d)
+        v = "".join(f'<vertex x="{a:.4f}" y="{b:.4f}" z="{c:.4f}"/>' for a, b, c in tm.vertices)
+        t = "".join(f'<triangle v1="{a}" v2="{b}" v3="{c}"/>' for a, b, c in tm.faces)
+        objs.append(f'<object id="{i}" name="{name}" type="model"><mesh><vertices>{v}</vertices><triangles>{t}</triangles></mesh></object>')
+        items.append(f'<item objectid="{i}"/>')
+    model = ('<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xml:lang="en-US" '
+             'xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources>' + "".join(objs)
+             + "</resources><build>" + "".join(items) + "</build></model>")
+    ct = ('<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+          '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+          '<Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>')
+    rels = ('<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>')
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", ct)
+        z.writestr("_rels/.rels", rels)
+        z.writestr("3D/3dmodel.model", model)
+
+
 def main():
     parts, comp, g = E.build()
     pose = E.print_pose(parts)
@@ -112,6 +142,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     ok = True
     total = 0.0
+    plate = []
     for name, (pieces, _, _) in t.items():
         if pieces is None:
             continue
@@ -122,12 +153,24 @@ def main():
         bodies = len(m.decompose())
         tm = G.to_trimesh(m)
         tm.export(OUT / f"{name}.stl")
+        plate.append((name, m))
         bb = m.bounding_box()
         good = tm.is_watertight and bodies == 1
         ok &= good
         total += m.volume()
         print(f"  {'ok  ' if good else 'FAIL'} {name:20s} {bb[3]:.1f} x {bb[4]:.1f} x {bb[5]:.1f} mm  {m.volume() / 1000:.1f} cm3"
               f"  bodies={bodies} watertight={tm.is_watertight}")
+    # everything for one print at home: the fit tests, the capsule's grip and board-seat tests in three
+    # clearances each (1, 2, 3 teeth), and the pin test
+    import capsule as CAP
+    for name, m in CAP.fit_test_pieces() + [("pin-test", CAP.pin_test())]:
+        tm = G.to_trimesh(m)
+        tm.export(OUT / f"{name}.stl")
+        ok &= tm.is_watertight and len(m.decompose()) == 1
+        plate.append((name, m))
+    plate.sort(key=lambda nm: -(nm[1].bounding_box()[4] - nm[1].bounding_box()[1]))
+    write_3mf(OUT / "fit-tests-plate.3mf", plate)
+    print(f"  out/tests/fit-tests-plate.3mf: {len(plate)} objects on one 256 mm plate")
     print(f"  total {total / 1000:.1f} cm3 of plastic (about {total / 1000 * 1.24 * 0.6:.0f} g at the usual infill)")
     col_x, col_y = E.COLUMNS[2]
     shown = {**comp, "screws": comp["screws"] ^ E.cyl_z(4.0, -BIG, BIG, col_x, col_y)}   # only the tested one
