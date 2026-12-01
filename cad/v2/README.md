@@ -39,7 +39,7 @@ Every STL is already in its print orientation.
 
 ## Fit tests: print these first
 
-`python fit_tests.py` cuts small pieces out of the real parts, so a component that fits a test piece fits the enclosure. Everything is on one plate, `out/tests/fit-tests-plate.3mf`: 20 objects, about 17 cm³ of PLA. Print it in black with the plate B settings below. Turn supports on only for the object `T1-port-panel` (tree, build plate only).
+`python fit_tests.py` cuts small pieces out of the real parts, so a component that fits a test piece fits the enclosure. Everything is on one plate, `out/tests/fit-tests-plate.3mf`: 20 objects, about 22 cm³ of PLA (roughly 20 g). Print it in black with the plate B settings below. Turn supports on only for the object `T1-port-panel` (tree, build plate only).
 
 | Piece | What goes in | Check |
 |---|---|---|
