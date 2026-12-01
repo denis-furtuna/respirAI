@@ -33,7 +33,7 @@ The first run builds offset surfaces into `out/cache/`, which takes a few minute
 | port panel (USB-C, ECG jack, switch) | black | `out/B3-port-panel.stl` |
 | sensor pad (SpO2, under the index finger) | black | `out/B4-sensor-pad.stl` |
 | nose (covers the microphone from the chest side, glued) | black | `out/B5-nose.stl` |
-| capsule halves, pin test | any | `out/capsule-top.stl`, `out/capsule-bottom.stl`, `out/pin-test.stl` |
+| capsule halves, pin test | any | `out/capsule-top.stl`, `out/capsule-bottom.stl`, `out/pin-test.stl`, or all three on one plate: `out/capsule-plate.3mf` |
 
 Every STL is already in its print orientation.
 
@@ -78,7 +78,7 @@ The order matters: `check_enclosure.py` tests exactly this sequence.
    - AD8232: 5 wires (3.3V, GND, OUTPUT, LO+, LO−), soldered into the header holes on the edge away from the jack. Dupont plugs do not fit on this board: pins pointing up hit the tub's ceiling, and pins pointing down leave no room for the wires.
    - The 3V3 and GND Y splices, with heat-shrink.
    - The switch, in the battery's + wire.
-2. **Felt.** Stick 1 mm felt to the chest face round the hole (under the big head), inside the ring round the waist, and on top of the ring (under the small head). 1 mm double-sided foam tape works instead: stick it down by one side and leave the liner on the other, so it does not stick to the stethoscope or the battery.
+2. **Felt.** Stick 1 mm felt to the chest face round the hole (under the big head), inside the ring round the waist, and on top of the ring (under the small head). 1 mm double-sided foam tape works instead: stick it down by one side and leave the liner on the other, so it does not stick to the stethoscope or the battery. `out/tape-pads.png` (from `tape_pads.py`) shows every pad on the parts and how to cut them all from about 20 cm of 19 mm tape.
 3. **Chest piece.** Slide it, bare, from the head end along the slot in the base, stem first, then slide the key in behind it. The capsule cannot go on first, because only the stem passes the narrow neck of the opening.
 4. **Capsule.** The two halves are held together by two 6 mm pieces of 1.75 mm filament, pressed into the round holes in both halves like dowels. The tab with the slot at the back is not a clip: a thin cable tie goes through it round the mic wires, so a tug on the wires never reaches the solder joints.
    - Cut the foam ring, Ø5.7 outside and Ø3.2 inside, and stick it on the stem's tip.
