@@ -1,8 +1,9 @@
 """Microphone capsule: two printed halves that close on the barbs of the stethoscope stem.
 
 The halves split horizontally through the stem axis. Inside they carry the
-negative of the three saw-tooth barbs and of the ring before them, so the
-capsule locks onto the stem without a tube. At the tip, a ring of closed-cell
+negative of the three saw-tooth barbs (and nothing else of the stem, so only
+the barbs have to be measured right), so the capsule locks onto the stem
+without a tube; the foam ring keeps it pushed against the barbs' steep faces. At the tip, a ring of closed-cell
 foam (the gasket) seals the stem's bore onto the microphone's port, and the
 round INMP441 board sits in a groove that holds it centred and pressed onto
 the gasket. The back is open for the six soldered wires; a tab with a slot
@@ -63,18 +64,19 @@ U_RING0 = U_FIRST_BARB - RING_GAP - RING_L
 U_TIP = STEM_L
 U_MIC0 = U_TIP + GASKET              # front face of the board
 U_MIC1 = U_MIC0 + MIC_T
-U_START = U_RING0 - 1.0              # capsule starts just before the ring
+U_STEM0 = U_RING0 - 1.0              # the stem is modelled from just before the ring
+U_START = U_FIRST_BARB - 1.0         # the capsule grips only the barbs: it starts just before the first
 U_END = U_MIC1 + 1.2                 # back lip
 
 
 def stem_profile():
     """(u, r) outline of the stem's end, as measured: ring, gap, three barbs, tip."""
-    pts = [(U_START - 0.01, STEM_R), (U_RING0, STEM_R), (U_RING0, RING_R), (U_RING0 + RING_L, RING_R),
+    pts = [(U_STEM0 - 0.01, STEM_R), (U_RING0, STEM_R), (U_RING0, RING_R), (U_RING0 + RING_L, RING_R),
            (U_RING0 + RING_L, BARB_ROOT_R)]
     for i in range(BARBS):
         a = U_FIRST_BARB + i * BARB_PITCH
         pts += [(a, BARB_ROOT_R), (a, BARB_CREST_R), (a + BARB_PITCH, BARB_ROOT_R)]
-    pts += [(U_TIP, BARB_ROOT_R), (U_TIP, 0.0), (U_START - 0.01, 0.0)]
+    pts += [(U_TIP, BARB_ROOT_R), (U_TIP, 0.0), (U_STEM0 - 0.01, 0.0)]
     return pts
 
 
@@ -89,17 +91,15 @@ def revolve_u(profile_ur):
 
 def stem():
     s = revolve_u(stem_profile())
-    bore = v1.cyl_x(BORE_R, K.HEAD_MID_D / 2 + U_START - 1, K.HEAD_MID_D / 2 + U_TIP + 1, 0, K.Z_STEM)
+    bore = v1.cyl_x(BORE_R, K.HEAD_MID_D / 2 + U_STEM0 - 1, K.HEAD_MID_D / 2 + U_TIP + 1, 0, K.Z_STEM)
     return s - bore
 
 
 def cavity():
     """Inside of the capsule: the stem's negative, the gasket chamber, the board and its groove, the open back."""
-    prof = [(U_START - 1.0, STEM_R + CLEAR), (U_RING0, STEM_R + CLEAR), (U_RING0, RING_R + FIT),
-            (U_RING0 + RING_L, RING_R + FIT), (U_RING0 + RING_L, BARB_ROOT_R + 0.25)]
-    # behind the ring the capsule narrows to a shoulder against the ring's back face (stops it sliding
-    # toward the waist); the barbs stop it the other way
-    prof += [(U_FIRST_BARB, BARB_ROOT_R + 0.25)]
+    # a lip in the gap before the first barb, then the barbs: their steep faces stop the capsule toward
+    # the tip (where the foam pushes it); toward the waist only their slopes, after a short slide
+    prof = [(U_START - 1.0, BARB_ROOT_R + 0.25), (U_FIRST_BARB, BARB_ROOT_R + 0.25)]
     for i in range(BARBS):
         a = U_FIRST_BARB + i * BARB_PITCH
         prof += [(a, BARB_CREST_R + FIT), (a + BARB_PITCH, BARB_ROOT_R + FIT)]
@@ -134,7 +134,7 @@ def body():
 def pins():
     """Two press-fit pins in the split plane, either side of the bore, at both ends of the neck."""
     x0 = K.HEAD_MID_D / 2
-    return [(x0 + U_RING0 + 1.5, 5.5), (x0 + U_FIRST_BARB + 4.0, -5.3)]
+    return [(x0 + U_FIRST_BARB + 1.0, 5.5), (x0 + U_FIRST_BARB + 5.4, -5.5)]
 
 
 def build():
@@ -201,11 +201,11 @@ def checks(parts):
         report(m.status().name == "NoError" and len(m.decompose()) == 1, f"capsule {n}: one valid solid, {m.volume():.0f} mm3")
     v = (top ^ bottom).volume()
     report(v < 0.05, f"the halves do not overlap ({v:.3f} mm3)")
-    # the barbs and the ring are gripped: overlap with the stem is only the FIT clearance (zero), and
-    # the capsule cannot slide along the stem
+    # only the barbs are gripped: toward the tip the steep faces stop it at once; toward the waist
+    # the slopes stop it after FIT / slope (the foam keeps it pushed toward the tip)
     v = ((top + bottom) ^ st).volume()
     report(v < 0.05, f"the capsule does not cut into the stem ({v:.3f} mm3)")
-    for d in (0.4, -0.4):
+    for d in (0.4, -1.5):
         moved = (top + bottom).translate([d, 0, 0])
         hit = (moved ^ st).volume()
         report(hit > 0.5, f"pushed {d:+.1f} mm along the stem it hits the barbs ({hit:.1f} mm3)")

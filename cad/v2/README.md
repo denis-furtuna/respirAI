@@ -96,7 +96,7 @@ The order matters: `check_enclosure.py` tests exactly this sequence.
 | Battery | 60.5 × 50.0 × 7.8, plus 1.0 felt on top | 0.30 | yes |
 | Stethoscope head | big Ø46.7 × 5.4, waist Ø21.3 × 8.2, small Ø29.8 × 6.1; stem Ø6.7, its edge 7.4 above the diaphragm, tip 34.8 from the waist | felt-lined | |
 | Mic board | Ø14.1 × 1.0 (groove Ø14.6, for a slightly oval board); pin rows 7.65 apart; soldered pin ends up to Ø1.8 × 1.4 on the stem side | 0.25 round the edge | |
-| Stem barbs (capsule grip) | crest Ø6.4, root Ø5.5, ring Ø6.6 | 0.20 | |
+| Stem barbs (the only part of the stem the capsule grips) | 3 barbs, crest Ø6.4, root Ø5.5, pitch 2.75; first barb to tip 8.9 | 0.20 | |
 | Screw heads | max Ø5.5 × 3.0 (seat Ø6.4 × 3.2) | | |
 | Felt / gasket foam | 1.0 / 0.8 thick; foam ring Ø5.7 × Ø3.2 | | |
 | Cable ties | max 2.5 wide × 1.0 thick (tunnel 3.0 × 1.8) | | |

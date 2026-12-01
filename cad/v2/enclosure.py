@@ -148,7 +148,7 @@ def components():
         cyl_z(BIG_R, Z_DIAPH, Z_BIG_BACK),
         cyl_z(WAIST_R, Z_BIG_BACK - 0.01, Z_SMALL0 + 0.01),
         cyl_z(SMALL_R, Z_SMALL0, Z_SMALL1),
-        cyl_x(STEM_R, 0.0, WAIST_R + CAP.U_START + 0.1, 0, Z_STEM),
+        cyl_x(STEM_R, 0.0, WAIST_R + CAP.U_STEM0 + 0.1, 0, Z_STEM),
         CAP.stem().translate([0, 0, DZ_CAP]),
     ])
     board, back = CAP.mic_board()
