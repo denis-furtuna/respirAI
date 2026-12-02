@@ -174,7 +174,7 @@ export default {
   "finding.both": "Posibile crepitații și șuierături",
   "detail.unclear": "Sunetul nu a fost destul de clar.",
   "detail.confidence": "grad de încredere {pct}",
-  "detail.example": "înregistrare de exemplu",
+  "detail.example": "rezultat de exemplu (mod demo)",
   "detail.weakContact": "contact slab",
 
   "overall.warn.title": "Am auzit câteva sunete neobișnuite",

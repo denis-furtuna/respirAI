@@ -169,7 +169,7 @@ export default {
   "finding.both": "Posibles crepitantes y sibilancias",
   "detail.unclear": "El sonido no era lo bastante claro.",
   "detail.confidence": "{pct} de confianza",
-  "detail.example": "grabación de ejemplo",
+  "detail.example": "resultado de ejemplo (modo demo)",
   "detail.weakContact": "contacto débil",
 
   "overall.warn.title": "Se han oído algunos sonidos inusuales",

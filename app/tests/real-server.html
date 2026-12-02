@@ -83,7 +83,7 @@ leftSide().querySelector(".acts .btn:last-child").click(); await sleep(600);
 for (let i = 0; i < 300 && $("sResults").hidden; i++) { if (!$("sPoint").hidden && !$("btnNow").hidden) $("btnNow").click(); await sleep(300); }
 await sleep(1000);
 const demo = answers[5];
-check("demo mode: answer marked demo, shown as an example", demo && contract(demo) && demo.body.demo === true && leftSide().textContent.includes("example recording"),
+check("demo mode: answer marked demo, shown as an example", demo && contract(demo) && demo.body.demo === true && leftSide().textContent.includes("example result (demo mode)"),
   demo ? `${demo.status} ${JSON.stringify(demo.body)}` : "no answer");
 $("demo").value = ""; $("demo").dispatchEvent(new Event("change"));
 

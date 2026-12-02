@@ -975,7 +975,8 @@ function verdict(r) {
 const MARK = { ok: "check", warn: "alert", unclear: "retry", todo: "retry" };
 const STYLE = { warn: "warn", pending: "unclear", retry: "unclear", unclear: "unclear", ok: "ok" };   // overall answer → colour
 const SHORT = { warn: "short.warn", retry: "short.unfinished", unclear: "short.unfinished", ok: "short.ok" };   // for earlier checks
-const listenable = (code) => session.audio[code]?.length > 0 && !session.results[code]?.demo;   // a demo result was about an example, not this recording
+// Also with a demo result (an example's answer, said on the row): the recording made is still worth hearing.
+const listenable = (code) => session.audio[code]?.length > 0;
 
 let overallKey = "ok";   // the overall answer on the results screen: warn, pending, retry, unclear or ok
 function showResults() {

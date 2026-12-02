@@ -169,7 +169,7 @@ export default {
   "finding.both": "Mögliche Rasselgeräusche und Pfeifen",
   "detail.unclear": "Der Ton war nicht klar genug.",
   "detail.confidence": "{pct} Sicherheit",
-  "detail.example": "Beispielaufnahme",
+  "detail.example": "Beispielergebnis (Demomodus)",
   "detail.weakContact": "schwacher Kontakt",
 
   "overall.warn.title": "Einige ungewöhnliche Geräusche wurden gehört",

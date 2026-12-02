@@ -169,7 +169,7 @@ export default {
   "finding.both": "Crépitants et sifflements possibles",
   "detail.unclear": "Le son n'était pas assez clair.",
   "detail.confidence": "confiance : {pct}",
-  "detail.example": "enregistrement d'exemple",
+  "detail.example": "résultat d'exemple (mode démo)",
   "detail.weakContact": "contact faible",
 
   "overall.warn.title": "Quelques sons inhabituels ont été entendus",

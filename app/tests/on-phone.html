@@ -97,7 +97,7 @@ $("demo").value = "wheezes"; $("demo").dispatchEvent(new Event("change"));
 await sleep(500);
 await untilResults();
 const row = [...d.querySelectorAll("#resultList li")].find((li) => li.textContent.includes("Right side"));
-check("demo mode on the phone: the example's finding", row.className === "warn" && row.textContent.includes("example recording"), row.textContent.replace(/\s+/g, " "));
+check("demo mode on the phone: the example's finding", row.className === "warn" && row.textContent.includes("example result (demo mode)"), row.textContent.replace(/\s+/g, " "));
 check("still nothing sent to any server", (await (await fetch("/log")).json()).length === 0);
 document.getElementById("out").textContent = out.join("\n") + "\nDONE";
 </script>

@@ -169,7 +169,7 @@ export default {
   "finding.both": "Possible crackles and wheezes",
   "detail.unclear": "The sound was not clear enough.",
   "detail.confidence": "{pct} confidence",
-  "detail.example": "example recording",
+  "detail.example": "example result (demo mode)",
   "detail.weakContact": "weak contact",
 
   "overall.warn.title": "Some unusual sounds were heard",

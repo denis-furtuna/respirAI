@@ -132,8 +132,8 @@ await untilResults();
 const log2 = await (await fetch("/log")).json();
 check("record again in demo mode", log2.length === 7 && log2[6].demo === "true" && log2[6].point === "Lr");
 const row = [...d.querySelectorAll("#resultList li")].find((li) => li.textContent.includes("Right side"));
-check("row updated", row.className === "warn" && row.textContent.includes("example recording"), row.textContent.replace(/\s+/g, " "));
-check("no Listen on an example result, playback stopped by leaving the screen", !row.querySelector("[data-listen]") && listenBtns().every((b) => b.textContent.trim() === "Listen"), labels());
+check("row updated", row.className === "warn" && row.textContent.includes("example result (demo mode)"), row.textContent.replace(/\s+/g, " "));
+check("an example result can still be listened to (the recording made), playback stopped by leaving the screen", !!row.querySelector("[data-listen]") && listenBtns().every((b) => b.textContent.trim() === "Listen"), labels());
 
 $("demo").value = ""; $("demo").dispatchEvent(new Event("change"));
 $("btnRestart").click(); $("btnRestart").click(); await sleep(500);
