@@ -112,6 +112,7 @@ export default {
   "cam.find": "Puneți piesa pe os, apoi țineți-o nemișcată.",
   "cam.hold": "Țineți-o nemișcată…",
   "cam.here": "Acesta este locul. Țineți-o nemișcată.",
+  "cam.contact": "Sunetul nu e încă clar. Apăsați-o drept pe piele goală și țineți-o nemișcată.",
   "cam.up": "Mutați-o mai sus ({n} cm)",
   "cam.down": "Mutați-o mai jos ({n} cm)",
   "cam.left": "Mutați-o spre stânga dumneavoastră ({n} cm)",
@@ -121,6 +122,7 @@ export default {
   "cam.say.left": "Puțin spre stânga.",
   "cam.say.right": "Puțin spre dreapta.",
   "cam.say.here": "Acesta este locul. Țineți-o nemișcată.",
+  "cam.say.contact": "Apăsați-o drept pe piele goală și țineți-o nemișcată.",
   "cam.say.upFar": "Mutați-o mai sus.",
   "cam.say.downFar": "Mutați-o mai jos.",
   "cam.say.leftFar": "Mutați-o spre stânga.",
@@ -135,6 +137,7 @@ export default {
   "signal.ok": "Sunetul se aude bine",
   "signal.none": "Nu se aude nimic. Verificați dacă dispozitivul este pornit.",
   "signal.loud": "Prea tare. Țineți capsula nemișcată, lipită de piele.",
+  "signal.quiet": "Foarte încet. Apăsați capsula drept pe piele goală.",
 
   "busy.title": "Ascultăm înregistrările",
   "busy.lead": "Durează câteva secunde.",
@@ -162,6 +165,7 @@ export default {
   "detail.unclear": "Sunetul nu a fost destul de clar.",
   "detail.confidence": "grad de încredere {pct}",
   "detail.example": "înregistrare de exemplu",
+  "detail.weakContact": "contact slab",
 
   "overall.warn.title": "Am auzit câteva sunete neobișnuite",
   "overall.warn.text": "Vă rugăm să arătați aceste rezultate unui medic.",

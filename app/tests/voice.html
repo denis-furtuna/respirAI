@@ -16,7 +16,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const dicts = Object.fromEntries(await Promise.all(LANGUAGES.map(async ({ code }) => [code, (await import(`/i18n/${code}.js`)).default])));
 const bad = [];
 for (const [code, dict] of Object.entries(dicts)) for (const keys of Object.values(CLIPS)) for (const key of keys) if (typeof dict[key] !== "string") bad.push(`${code}: ${key}`);
-check("every spoken sentence has a text in every language", bad.length === 0 && Object.keys(CLIPS).length === 26, bad.slice(0, 5).join("; "));
+check("every spoken sentence has a text in every language", bad.length === 0 && Object.keys(CLIPS).length === 27, bad.slice(0, 5).join("; "));
 const text = (lang, id) => spokenText(id, (key) => dicts[lang][key]);
 
 // --- the app, with a stand-in manifest, recordings and audio player ---

@@ -107,6 +107,7 @@ export default {
   "cam.find": "Setzen Sie das Bruststück auf den Knochen und halten Sie es ruhig.",
   "cam.hold": "Ruhig halten…",
   "cam.here": "Das ist die Stelle. Halten Sie es ruhig.",
+  "cam.contact": "Der Ton ist noch nicht klar. Drücken Sie es flach auf die nackte Haut und halten Sie es ruhig.",
   "cam.up": "Etwas höher ({n} cm)",
   "cam.down": "Etwas tiefer ({n} cm)",
   "cam.left": "Zu Ihrer linken Seite ({n} cm)",
@@ -116,6 +117,7 @@ export default {
   "cam.say.left": "Etwas nach links.",
   "cam.say.right": "Etwas nach rechts.",
   "cam.say.here": "Das ist die Stelle. Halten Sie es ruhig.",
+  "cam.say.contact": "Drücken Sie es flach auf die nackte Haut und halten Sie es ruhig.",
   "cam.say.upFar": "Weiter nach oben.",
   "cam.say.downFar": "Weiter nach unten.",
   "cam.say.leftFar": "Weiter nach links.",
@@ -130,6 +132,7 @@ export default {
   "signal.ok": "Ton kommt an",
   "signal.none": "Kein Ton. Prüfen Sie, ob das Gerät eingeschaltet ist.",
   "signal.loud": "Zu laut. Halten Sie das Bruststück ruhig und flach auf der Haut.",
+  "signal.quiet": "Sehr leise. Drücken Sie das Bruststück flach auf die nackte Haut.",
 
   "busy.title": "Die Aufnahmen werden ausgewertet",
   "busy.lead": "Das dauert ein paar Sekunden.",
@@ -157,6 +160,7 @@ export default {
   "detail.unclear": "Der Ton war nicht klar genug.",
   "detail.confidence": "{pct} Sicherheit",
   "detail.example": "Beispielaufnahme",
+  "detail.weakContact": "schwacher Kontakt",
 
   "overall.warn.title": "Einige ungewöhnliche Geräusche wurden gehört",
   "overall.warn.text": "Bitte zeigen Sie diese Ergebnisse einer Ärztin oder einem Arzt.",

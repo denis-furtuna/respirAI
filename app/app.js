@@ -9,6 +9,7 @@ import { playClip, preloadVoice, spokenText, stopClip } from "./voice.js";
 import { guide } from "./guide.js";   // the voice guide: an ElevenLabs agent over this flow, when switched on and online
 import { createAr } from "./ar/index.js";   // the camera guidance: where the chest piece is, from the phone's camera
 import { DEFAULT_CAL, plausible } from "./ar/geometry.js";
+import { quality } from "./ai/pipeline.js";   // the AI's own checks of a recording, here on the live sound
 
 // n is the contract number (0-6). x/y place the dot on the front or back drawing; names are in i18n/ (point.Tc.title…).
 // Left/right are the patient's: on the front view their left is on the viewer's right.
@@ -169,6 +170,7 @@ const canCamera = fakeCam || !!navigator.mediaDevices?.getUserMedia;
 const ar = createAr({ box: $("cam"), video: $("camVideo"), canvas: $("camCanvas"), fake: fakeCam });
 if (fakeCam) window.fakeAr = ar;   // the tests look at what it measured
 const HOLD_MS = 1200;   // held still this long on a bone or a place: taken
+const WEAK_MS = 5000;   // held still on the place this long with poor sound (contactNow): recorded anyway, marked weak contact
 let camera = Promise.resolve(false);   // this check's camera: true once it works
 let calStep = null;   // "notch" or "tip" while calibrating
 let cameraStarting = false;   // the camera and MediaPipe are loading (a few seconds the first time)
@@ -185,11 +187,13 @@ function openCamera() {
   });
 }
 
-// The words on the picture, from what the camera sees now. Calibrating: step; a place: none.
-function camHint(s, step) {
-  const here = !step && s.dir === "here";
+// The words on the picture, from what the camera sees now. Calibrating: step; a place: none. poor: on the place,
+// but the sound isn't good enough yet (contactNow).
+function camHint(s, step, poor = false) {
+  const here = !step && s.dir === "here" && !poor;
   const text = !s.person ? t("cam.noPerson") : !s.hand ? t("cam.noHand")
     : step ? t(s.near ? "cam.hold" : "cam.find")
+    : poor ? t("cam.contact")
     : here ? t("cam.here") : t(`cam.${s.dir}`, { n: Math.max(1, Math.round(s.cm)) });
   $("camHint").classList.toggle("here", here);
   if ($("camHint").textContent !== text) $("camHint").textContent = text;   // only when it changes: it is read out by screen readers
@@ -199,19 +203,22 @@ function camHint(s, step) {
 // picture, so always with the camera, whether or not the instructions are read aloud. With the AI guide, the agent is
 // told the way and the distance and says it in its own words; otherwise the recorded clips (fixed words: "Move it
 // down" when far, "A little lower" when close; the distance is only on screen). When the way changes, not more often
-// than every 2.5 s (5 s for the agent, which talks longer), and not over the place's own instruction.
+// than every 2.5 s (5 s for the agent, which talks longer), and not over the place's own instruction. poor: on the
+// place, but the sound is poor: "press it flat on the skin" instead (once, until the way changes).
 const WAY = { up: "up, towards the head", down: "down, towards the feet", left: "to the person's own left", right: "to the person's own right" };
 let saidWay = null, saidAt = 0, placingAt = 0, placeSaying = false, waySaying = Promise.resolve();
-function sayWay(s, code) {
+function sayWay(s, code, poor = false) {
   if (!s.hand || !s.dir) return;
-  const way = s.dir === "here" ? "here" : `${s.dir}${s.far ? "Far" : ""}`;
+  const way = poor ? "contact" : s.dir === "here" ? "here" : `${s.dir}${s.far ? "Far" : ""}`;
   const now = performance.now(), agent = guideOn && guide.connected;
   const wait = way === "here" ? 0 : agent ? 5000 : 2500;   // "That's the place" at once, over a direction still being said
   if (way === saidWay || now - saidAt < wait || placeSaying || (agent && now - placingAt < 4000)) return;
   saidWay = way;
   saidAt = now;
   if (agent) {
-    tellGuide(s.dir === "here"
+    tellGuide(poor
+      ? "The chest piece is on the place, but the sound is poor: it is rubbing, on clothes, or not pressed flat. Tell the person in a few words to press it flat on bare skin and hold it still."
+      : s.dir === "here"
       ? "The camera sees the chest piece on the place. Tell the person in a few words to hold it still: the recording starts by itself in a moment."
       : `The camera sees the chest piece about ${Math.round(s.cm)} cm from "${title(code)}". It has to move ${WAY[s.dir]}. Tell the person in a few words which way to move it.`);
   } else {
@@ -259,13 +266,28 @@ async function calibrate() {
 let device = null, recording = null, lastAudioAt = 0, batteryWarned = false;
 const ring = new Float32Array(SAMPLE_RATE);  // last second, for the small waveform
 let ringPos = 0;
+const recent = new Float32Array(2 * SAMPLE_RATE);   // last two seconds, for how the chest piece sounds (contactNow)
+let recentPos = 0;
 
 const stream = new PacketStream((samples) => {
-  for (const s of samples) ring[ringPos++ % ring.length] = s / 32768;
+  for (const s of samples) ring[ringPos++ % ring.length] = recent[recentPos++ % recent.length] = s / 32768;
   ringPos %= ring.length;
+  recentPos %= recent.length;
   lastAudioAt = performance.now();
   if (recording) recording.add(samples);
 });
+
+// How the chest piece sounds now, by the checks the AI makes of a recording (ai/pipeline.js quality()) on the last
+// two seconds: "none" (no sound arriving), "noise" (rubbing, knocks: clothes, or a hand moving), "quiet" (hardly
+// any sound: not pressed on the skin), or "good". Recordings started on anything but "good" are marked weak contact.
+function contactNow() {
+  if (performance.now() - lastAudioAt > 1000) return "none";
+  const last = new Float32Array(recent.length);
+  last.set(recent.subarray(recentPos));
+  last.set(recent.subarray(0, recentPos), recent.length - recentPos);
+  const { checks } = quality(last, SAMPLE_RATE);
+  return checks.clipping < 0.7 || checks.handling_noise < 0.7 ? "noise" : checks.level < 0.5 ? "quiet" : "good";
+}
 
 // Say up front when this phone can't connect, rather than after a tap.
 let connectNoteKey = null;
@@ -403,7 +425,7 @@ const places = () => (session ? session.codes : ORDER);
 const remaining = () => places().filter((c) => !session?.results[c]);
 const newSession = (codes = ORDER) => {
   session = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), started: Date.now(), codes, quick: codes.length < ORDER.length,
-    results: {}, audio: {}, pending: [], practised: false };
+    results: {}, audio: {}, notes: {}, pending: [], practised: false };   // notes: {code: { contact, … }}, sent with the recording
 };
 
 // Keep the screen on during a session, also after switching away and back. Never waited for.
@@ -537,20 +559,28 @@ async function recordPoint(code) {
       saidWay = null;
       placingAt = performance.now();
     }
+    let poorSince = 0;
     placed = await countdown(Infinity, () => {
       dial(t("point.ready"), t("point.readySub"), 0);
       if (!useCam) return;
-      const s = ar.status();
-      camHint(s);
-      sayWay(s, code);
-      const hearing = performance.now() - lastAudioAt < 1000 || !!settings.demo;
-      if (s.dir === "here" && s.still >= HOLD_MS && hearing) skip = true;   // on the place, held still, sound coming: as if "start now" was tapped
+      const s = ar.status(), sound = settings.demo ? "good" : contactNow();
+      // On the place, held still, sound coming: as if "start now" was tapped. With poor sound it waits for a better
+      // one (and says so), but not for ever: after WEAK_MS still on the place it starts anyway, marked weak contact.
+      const settledHere = s.dir === "here" && s.still >= HOLD_MS && sound !== "none";
+      const poor = settledHere && sound !== "good";
+      poorSince = poor ? poorSince || performance.now() : 0;
+      camHint(s, null, poor);
+      sayWay(s, code, poor);
+      if (settledHere && (!poor || performance.now() - poorSince >= WEAK_MS)) skip = true;
     }, true);
     if (useCam) ar.aim(null);   // no camera work while recording: the phone's attention goes to the sound
     $("btnNow").hidden = $("btnRecal").hidden = true;
     if (again && !cancel) session.cal = null;
   }
   if (!placed) return;
+  // How the chest piece sounded when the recording was started: sent with it, and "weak contact" on the results.
+  const sound = settings.demo ? "good" : contactNow();
+  session.notes[code] = { contact: sound === "good" ? "good" : sound === "none" ? "none" : "weak" };
   if (useCam) await orStop(Promise.race([waySaying, sleep(3000)]));   // "Hold it still" ends before anything is recorded
   if (cancel) return;
   // One practice breath per check, before its first recording: once the rhythm is known, later places (and a
@@ -640,10 +670,9 @@ async function countdown(seconds, onTick, skippable = false) {
   for (let elapsed = 0; !cancel && elapsed < seconds && !(skippable && skip); elapsed = (performance.now() - start) / 1000) {
     onTick(elapsed, seconds);
     drawBreath();
-    const hearing = performance.now() - lastAudioAt < 1000;
-    const clipping = hearing && ring.reduce((n, v) => n + (Math.abs(v) > 0.97), 0) > ring.length / 100;   // rubbing or knocks
-    $("signalText").textContent = t(!hearing ? "signal.none" : clipping ? "signal.loud" : "signal.ok");
-    $("signalText").parentElement.classList.toggle("none", (!hearing || clipping) && !settings.demo);
+    const sound = contactNow();
+    $("signalText").textContent = t({ none: "signal.none", noise: "signal.loud", quiet: "signal.quiet", good: "signal.ok" }[sound]);
+    $("signalText").parentElement.classList.toggle("none", sound !== "good" && !settings.demo);
     await sleep(50);
   }
   return !cancel;
@@ -680,6 +709,8 @@ async function request(code, samples, sessionId) {
   } else {
     form.append("audio", toWav(samples), `${code}.wav`);
   }
+  const notes = session?.id === sessionId ? session.notes[code] : null;   // optional fields (contract 2): how it was recorded
+  if (notes?.contact) form.append("contact", notes.contact);
   // retry: the recording is fine and can simply be sent again; otherwise it needs recording again.
   // error: a text key; the server's own words (English, technical) only go to the console.
   try {
@@ -812,7 +843,7 @@ function renderResults() {
     li.className = v.cls;
     li.innerHTML = `<span class="mark">${icon(MARK[v.cls])}</span><div class="what"><b></b><span class="chip"></span><small></small></div>` +
       (listenable(code) ? `<div class="wave" aria-hidden="true">${waveform(audio)}</div>` : "") + `<div class="acts"></div>`;
-    [li.querySelector("b").textContent, li.querySelector(".chip").textContent, li.querySelector("small").textContent] = [title(code), v.chip, v.detail || ""];
+    [li.querySelector("b").textContent, li.querySelector(".chip").textContent, li.querySelector("small").textContent] = [title(code), v.chip, detailOf(code, v)];
     const acts = li.querySelector(".acts");
     if (listenable(code)) {
       const b = button("play", t("action.listen"), () => listen(code));
@@ -829,6 +860,13 @@ function renderResults() {
     .filter((c) => c.id !== session.id && SHORT[c.key]).sort((a, b) => b.started - a.started).slice(0, 3);
   $("earlier").hidden = !earlier.length;
   $("earlierList").innerHTML = earlier.map((c) => `<li><i class="dot ${STYLE[c.key]}"></i><span>${dateTime(c.started)}${c.quick ? ` · ${t("short.quick")}` : ""}</span><b>${t(SHORT[c.key])}</b></li>`).join("");
+}
+
+// The small line under a place's answer: the verdict's detail, and "weak contact" when the recording was started
+// with poor sound (contactNow).
+function detailOf(code, v) {
+  const weak = session.notes[code]?.contact === "weak" && v.cls !== "todo";
+  return [v.detail, weak && t("detail.weakContact")].filter(Boolean).join(" · ");
 }
 
 // A recording's outline (min/max per column), worked out once per recording.
@@ -863,7 +901,8 @@ function pastChecks(update) {
 async function share() {
   const lines = places().map((c) => {
     const v = verdict(session.results[c]);
-    return `• ${title(c)}: ${v.chip}${v.detail && v.cls !== "unclear" ? ` (${v.detail})` : ""}`;
+    const detail = v.cls === "unclear" ? (session.notes[c]?.contact === "weak" ? t("detail.weakContact") : "") : detailOf(c, v);
+    return `• ${title(c)}: ${v.chip}${detail ? ` (${detail})` : ""}`;
   });
   const text = [t("share.heading", { date: dateTime(session.started) }), ...(session.quick ? [t("results.quickNote", { places: ORDER.length })] : []), `${$("overallTitle").textContent}.`, ...lines, "", t("results.disclaimer")].join("\n");
   const day = new Date(session.started).toISOString().slice(0, 10);
@@ -985,7 +1024,11 @@ setInterval(showStats, 1000);
 
 // ---------- buttons ----------
 $("btnConnect").addEventListener("click", () => connect(bluetooth, $("btnConnect")));
-$("btnPractice").addEventListener("click", () => connect(fakeBluetooth({ battery: 255, drop: 0.005 }), $("btnPractice")));   // 255: like the real device, which has no battery sense, so no battery shows
+$("btnPractice").addEventListener("click", () => {   // window.fakeBt: the tests and the console can make it rub (fake-bluetooth.js)
+  const bt = fakeBluetooth({ battery: 255, drop: 0.005 });   // 255: like the real device, which has no battery sense, so no battery shows
+  if (!params.has("fakebt")) window.fakeBt = bt;
+  connect(bt, $("btnPractice"));
+});
 $("btnBegin").addEventListener("click", () => {
   if (!settled() || needDevice()) return;
   if (!session || !remaining().length || session.quick) newSession();

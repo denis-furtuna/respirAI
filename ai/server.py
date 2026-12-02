@@ -46,9 +46,11 @@ async def analyze(
     audio: Optional[UploadFile] = File(None),
     demo: bool = Form(False),
     demo_case: Optional[str] = Form(None),
+    contact: Optional[str] = Form(None),
+    breath: Optional[str] = Form(None),
 ):
     audio_bytes = await audio.read() if audio is not None else None
-    return service.analyze(point, session_id, audio_bytes, demo, demo_case)
+    return service.analyze(point, session_id, audio_bytes, demo, demo_case, notes_in=service.read_notes(contact, breath))
 
 
 @app.get("/session/{session_id}/summary")

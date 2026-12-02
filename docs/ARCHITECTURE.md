@@ -124,6 +124,10 @@ Each add-on gets its own characteristic so the audio stream is untouched. See [`
 | `session_id` | string | groups the points of one patient session |
 | `demo` | bool, optional | if true, the server analyses a dataset clip instead |
 | `demo_case` | string, demo only | one of `normal`, `crackles`, `wheezes`, `both` |
+| `contact` | string, optional | how the chest piece sounded when the recording started: `good`, `weak` (rubbing, clothes, not pressed) or `none` (no sound arriving). The app's live check uses the same quality checks as the server. |
+| `breath` | JSON string, optional | breathing seen by the phone's camera during the recording: `{"source": "camera", "phases": [{"from": 0.0, "to": 2.4, "phase": "in"}, …], "rate": 11.5}`, times in seconds from the start of the recording, `rate` in breaths a minute or `null`. Only with the camera guidance on. |
+
+`contact` and `breath` never change the answer: the server keeps them with the recording (for training the AI later) and ignores anything it doesn't understand.
 
 **Demo mode.** When `demo=true`, no `audio` file is sent; `demo_case` says which kind of clip to use. The server holds one hand-picked ICBHI clip per case per chest point (28 in all), committed under `ai/demo_clips/`, and runs it through the identical preprocessing and model. It's deterministic, so it can be rehearsed and behaves the same on stage. The response has the normal shape plus `"demo": true`.
 

@@ -107,6 +107,7 @@ export default {
   "cam.find": "Posez la pièce sur l'os, puis tenez-la immobile.",
   "cam.hold": "Tenez-la immobile…",
   "cam.here": "C'est le bon endroit. Tenez-la immobile.",
+  "cam.contact": "Le son n'est pas encore net. Posez-le bien à plat sur la peau nue et tenez-le immobile.",
   "cam.up": "Montez-la ({n} cm)",
   "cam.down": "Descendez-la ({n} cm)",
   "cam.left": "Déplacez-la vers votre gauche ({n} cm)",
@@ -116,6 +117,7 @@ export default {
   "cam.say.left": "Un peu vers votre gauche.",
   "cam.say.right": "Un peu vers votre droite.",
   "cam.say.here": "C'est le bon endroit. Tenez-la immobile.",
+  "cam.say.contact": "Posez-le bien à plat sur la peau nue et tenez-le immobile.",
   "cam.say.upFar": "Montez-la.",
   "cam.say.downFar": "Descendez-la.",
   "cam.say.leftFar": "Déplacez-la vers votre gauche.",
@@ -130,6 +132,7 @@ export default {
   "signal.ok": "Le son passe bien",
   "signal.none": "Aucun son. Vérifiez que l'appareil est allumé.",
   "signal.loud": "Trop fort. Tenez le pavillon immobile, bien à plat sur la peau.",
+  "signal.quiet": "Très faible. Posez le pavillon bien à plat sur la peau nue.",
 
   "busy.title": "Écoute des enregistrements",
   "busy.lead": "Cela prend quelques secondes.",
@@ -157,6 +160,7 @@ export default {
   "detail.unclear": "Le son n'était pas assez clair.",
   "detail.confidence": "confiance : {pct}",
   "detail.example": "enregistrement d'exemple",
+  "detail.weakContact": "contact faible",
 
   "overall.warn.title": "Quelques sons inhabituels ont été entendus",
   "overall.warn.text": "Montrez ces résultats à un médecin.",

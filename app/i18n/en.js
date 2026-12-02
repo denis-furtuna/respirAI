@@ -107,6 +107,7 @@ export default {
   "cam.find": "Put the chest piece on the bone, then hold it still.",
   "cam.hold": "Hold it still…",
   "cam.here": "That's the place. Hold it still.",
+  "cam.contact": "The sound isn't clear yet. Press it flat on bare skin and hold it still.",
   "cam.up": "Move it up ({n} cm)",
   "cam.down": "Move it down ({n} cm)",
   "cam.left": "Move it to your left ({n} cm)",
@@ -116,6 +117,7 @@ export default {
   "cam.say.left": "A little to your left.",
   "cam.say.right": "A little to your right.",
   "cam.say.here": "That's the place. Hold it still.",
+  "cam.say.contact": "Press it flat on your bare skin, and hold it still.",
   "cam.say.upFar": "Move it up.",
   "cam.say.downFar": "Move it down.",
   "cam.say.leftFar": "Move it to your left.",
@@ -130,6 +132,7 @@ export default {
   "signal.ok": "Sound is coming through",
   "signal.none": "No sound. Check the device is switched on.",
   "signal.loud": "Too loud. Hold the chest piece still, flat on the skin.",
+  "signal.quiet": "Very quiet. Press the chest piece flat on bare skin.",
 
   "busy.title": "Listening to the recordings",
   "busy.lead": "This takes a few seconds.",
@@ -157,6 +160,7 @@ export default {
   "detail.unclear": "The sound was not clear enough.",
   "detail.confidence": "{pct} confidence",
   "detail.example": "example recording",
+  "detail.weakContact": "weak contact",
 
   "overall.warn.title": "Some unusual sounds were heard",
   "overall.warn.text": "Please show these results to a doctor.",

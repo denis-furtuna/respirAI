@@ -107,6 +107,7 @@ export default {
   "cam.find": "Coloque la campana sobre el hueso y manténgala quieta.",
   "cam.hold": "Manténgala quieta…",
   "cam.here": "Ese es el punto. Manténgala quieta.",
+  "cam.contact": "El sonido aún no es claro. Apóyela plana sobre la piel desnuda y manténgala quieta.",
   "cam.up": "Muévala hacia arriba ({n} cm)",
   "cam.down": "Muévala hacia abajo ({n} cm)",
   "cam.left": "Muévala hacia su izquierda ({n} cm)",
@@ -116,6 +117,7 @@ export default {
   "cam.say.left": "Un poco hacia su izquierda.",
   "cam.say.right": "Un poco hacia su derecha.",
   "cam.say.here": "Ese es el punto. Manténgala quieta.",
+  "cam.say.contact": "Apóyela plana sobre la piel desnuda y manténgala quieta.",
   "cam.say.upFar": "Muévala hacia arriba.",
   "cam.say.downFar": "Muévala hacia abajo.",
   "cam.say.leftFar": "Muévala hacia su izquierda.",
@@ -130,6 +132,7 @@ export default {
   "signal.ok": "Se oye el sonido",
   "signal.none": "No hay sonido. Compruebe que el dispositivo está encendido.",
   "signal.loud": "Demasiado fuerte. Mantenga la campana quieta y bien apoyada sobre la piel.",
+  "signal.quiet": "Muy bajo. Apoye la campana plana sobre la piel desnuda.",
 
   "busy.title": "Escuchando las grabaciones",
   "busy.lead": "Esto tarda unos segundos.",
@@ -157,6 +160,7 @@ export default {
   "detail.unclear": "El sonido no era lo bastante claro.",
   "detail.confidence": "{pct} de confianza",
   "detail.example": "grabación de ejemplo",
+  "detail.weakContact": "contacto débil",
 
   "overall.warn.title": "Se han oído algunos sonidos inusuales",
   "overall.warn.text": "Por favor, muestre estos resultados a un médico.",

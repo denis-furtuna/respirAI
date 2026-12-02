@@ -17,7 +17,7 @@ export const CLIPS = Object.fromEntries([
   ...["warn", "pending", "retry", "unclear", "ok"].map((key) => [`overall.${key}`, [`overall.${key}.title`, `overall.${key}.text`]]),
   // the camera guidance (ar/): the two calibration steps, then which way to move (fixed words: the distance is only on screen)
   ...["notch", "tip"].map((step) => [`cam.${step}`, [`cam.${step}.where`]]),
-  ...["up", "down", "left", "right", "here", "upFar", "downFar", "leftFar", "rightFar"].map((way) => [`cam.${way}`, [`cam.say.${way}`]]),
+  ...["up", "down", "left", "right", "here", "upFar", "downFar", "leftFar", "rightFar", "contact"].map((way) => [`cam.${way}`, [`cam.say.${way}`]]),
 ]);
 export const spokenText = (id, t) => CLIPS[id].map((key) => t(key)).join(". ");
 

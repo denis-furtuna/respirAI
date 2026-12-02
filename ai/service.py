@@ -54,6 +54,30 @@ if (DEMO_DIR / "manifest.json").exists():
     demo_manifest = json.loads((DEMO_DIR / "manifest.json").read_text())
 
 sessions = {}  # session_id -> {point: result}; in memory, gone when the server restarts
+notes = {}     # session_id -> {point: how it was recorded (read_notes)}; the same, kept for training the AI later
+
+
+def read_notes(contact=None, breath=None):
+    """The optional fields of POST /analyze: how the recording was made, from the app (contract 2).
+
+    contact: "good", "weak" or "none", how the chest piece sounded when the recording started.
+    breath: JSON from the phone's camera, {"source": "camera", "phases": [{"from": s, "to": s, "phase": "in"|"out"}],
+    "rate": breaths a minute or null}. Anything else is left out: these never change the answer.
+    """
+    out = {}
+    if contact in ("good", "weak", "none"):
+        out["contact"] = contact
+    if breath and len(breath) < 20000:
+        try:
+            b = json.loads(breath)
+            phases = [{"from": float(p["from"]), "to": float(p["to"]), "phase": p["phase"]}
+                      for p in b.get("phases", []) if p.get("phase") in ("in", "out")]
+            rate = b.get("rate")
+            out["breath"] = {"source": str(b.get("source", "camera")), "phases": phases,
+                             "rate": float(rate) if isinstance(rate, (int, float)) else None}
+        except (ValueError, TypeError, KeyError, AttributeError):
+            log.warning("breath field not understood; left out")
+    return out
 
 
 def read_wav(data):
@@ -91,7 +115,7 @@ def health():
             "demo_clips": len(demo_manifest)}
 
 
-def analyze(point, session_id, audio_bytes=None, demo=False, demo_case=None):
+def analyze(point, session_id, audio_bytes=None, demo=False, demo_case=None, notes_in=None):
     """POST /analyze. Returns the response dict from contract 2."""
     t0 = time.perf_counter()
     if point not in POINTS:
@@ -132,6 +156,9 @@ def analyze(point, session_id, audio_bytes=None, demo=False, demo_case=None):
     if demo:
         response["demo"] = True
     sessions.setdefault(session_id, {})[point] = response
+    if notes_in:
+        notes.setdefault(session_id, {})[point] = notes_in
+        log.info("point=%s notes=%s", point, {k: (v if k != "breath" else f"{len(v['phases'])} phases") for k, v in notes_in.items()})
     return response
 
 
