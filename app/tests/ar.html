@@ -173,6 +173,16 @@ const sent = await (await fetch("/log")).json();
 const breaths = sent.filter((e) => e.breath).map((e) => JSON.parse(e.breath));
 check("the breathing sent with each recording (contract 2's breath field)", breaths.length >= 5 && breaths.every((b) => b.source === "camera" && b.phases.length >= 1 && b.phases.every((p) => ["in", "out"].includes(p.phase) && p.to > p.from)),
   breaths.map((b) => b.phases.map((p) => p.phase).join("")).join(" "));
+let sharedNow = null;
+Object.defineProperty(w.navigator, "canShare", { value: (x) => !x.files.some((f) => f.name.endsWith(".json")), configurable: true });   // like Chrome on a phone: no .json
+Object.defineProperty(w.navigator, "share", { value: async (x) => { sharedNow = x; }, configurable: true });
+$("btnShare").click(); await sleep(300);
+const detailsFile = sharedNow?.files.find((f) => f.name.endsWith(" details.txt"));
+const dj = detailsFile ? JSON.parse(await detailsFile.text()) : null;
+const camOf = dj ? Object.values(dj.places).map((p) => p.camera) : [];
+check("the export's details (as .txt where .json can't be shared): how each place went with the camera", dj && dj.camera?.calibration?.source === "measured" && camOf.length === 5
+  && camOf.every((c) => c && c.seconds > 0 && c.auto === true && c.cm !== null && c.cm < 3) && Number.isFinite(dj.places.Ll.camera.edge) && dj.places.Ar.contact === "weak" && dj.places.Tc.breath?.phases.length >= 1,
+  dj ? JSON.stringify(dj.places.Ll) : sharedNow?.files.map((f) => f.name).join());
 check("…sent with the recording: contact weak there, good elsewhere", sent.some((e) => e.point === "Ar" && e.contact === "weak") && sent.filter((e) => e.contact === "good").length >= 4,
   sent.map((e) => `${e.point}:${e.contact}`).join(" "));
 

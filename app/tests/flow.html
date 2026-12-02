@@ -105,7 +105,11 @@ let shared = null;
 Object.defineProperty(w.navigator, "canShare", { value: () => true, configurable: true });
 Object.defineProperty(w.navigator, "share", { value: async (x) => { shared = x; }, configurable: true });
 $("btnShare").click(); await sleep(200);
-check("share: summary and the 5 recordings as WAV", shared && shared.files.length === 5 && shared.files.every((f) => f.type === "audio/wav" && f.size > 40000)
+const details = shared && shared.files.find((f) => f.name.endsWith(" details.json"));
+const detailsJson = details ? JSON.parse(await details.text()) : null;
+check("…and how they were recorded, as a .json for the team", detailsJson && Object.keys(detailsJson.places).join() === "Tc,Al,Ar,Ll,Lr" && detailsJson.places.Al.finding === "crackles"
+  && Object.values(detailsJson.places).every((p) => p.contact === "good" && !p.camera && !p.breath) && detailsJson.camera === null, details ? JSON.stringify(detailsJson).slice(0, 300) : "no .json");
+check("share: summary and the 5 recordings as WAV", shared && shared.files.length === 6 && shared.files.filter((f) => f.type === "audio/wav" && f.size > 40000).length === 5
   && shared.text.includes("Upper chest, left: Possible crackles (80% confidence)") && shared.text.includes("Not a diagnosis"), shared && shared.files[1].name + " | " + shared.text);
 check("'diagnosis' only in the disclaimer", (d.body.innerText.match(/diagnos/gi) || []).length === 1);
 

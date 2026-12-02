@@ -274,6 +274,7 @@ const FRAME_WHY = { dark: "the picture is too dark", noPerson: "nobody is in the
 // done or skipped (average proportions); session.cal is then set. Stop ends it like everything else.
 async function calibrate() {
   let skipped = false, notch = null, tip = null;
+  const began = performance.now();
   $("btnNow").hidden = true;
   $("btnCamSkip").hidden = false;
   $("btnCamSkip").onclick = () => { if (settled()) skipped = skip = true; };
@@ -304,7 +305,10 @@ async function calibrate() {
   const cal = notch && tip ? { notch, tip } : null;
   if (cal && !plausible(cal)) notice("cam.calOff");
   session.cal = cal && plausible(cal) ? cal : DEFAULT_CAL;
+  // For the team (the export's .json): how the calibration went.
+  session.calInfo = { source: !cal ? "skipped" : plausible(cal) ? "measured" : "implausible", seconds: round1((performance.now() - began) / 1000) };
 }
+const round1 = (x) => Math.round(x * 10) / 10;
 
 // ---------- device + audio ----------
 let device = null, recording = null, lastAudioAt = 0, batteryWarned = false;
@@ -537,6 +541,7 @@ async function runSession(codes) {
 }
 
 let pointCode = null;   // the place being recorded
+let placing = null;     // with the camera, while placing: { began, auto (the camera started it), last (its status) }
 function pointTexts(code = pointCode) {
   if (calStep === "frame") {   // the camera setup starts with where to sit
     $("pointStep").textContent = t("cam.frame.step");
@@ -614,6 +619,7 @@ async function recordPoint(code) {
       placingAt = performance.now();
     }
     let poorSince = 0;
+    placing = { began: performance.now(), auto: false, last: null };
     placed = await countdown(Infinity, () => {
       dial(t("point.ready"), t("point.readySub"), 0);
       if (!useCam) return;
@@ -625,7 +631,8 @@ async function recordPoint(code) {
       poorSince = poor ? poorSince || performance.now() : 0;
       camHint(s, null, poor);
       sayWay(s, code, poor);
-      if (settledHere && (!poor || performance.now() - poorSince >= WEAK_MS)) skip = true;
+      placing.last = s;
+      if (settledHere && (!poor || performance.now() - poorSince >= WEAK_MS)) skip = placing.auto = true;
     }, true);
     if (useCam) ar.aim(null);   // until the recording: the camera then only follows the breathing
     $("btnNow").hidden = $("btnRecal").hidden = true;
@@ -635,6 +642,13 @@ async function recordPoint(code) {
   // How the chest piece sounded when the recording was started: sent with it, and "weak contact" on the results.
   const sound = settings.demo ? "good" : contactNow();
   session.notes[code] = { contact: sound === "good" ? "good" : sound === "none" ? "none" : "weak" };
+  // With the camera, for the team (the export's .json and the console): how long placing took, whether the camera
+  // started the recording, and how far from the place the chest piece was then.
+  if (useCam) {
+    const s = placing.last, edge = ar.edges()[code];
+    session.notes[code].camera = { seconds: round1((performance.now() - placing.began) / 1000), auto: placing.auto,
+      cm: s?.hand && Number.isFinite(s.cm) ? round1(s.cm) : null, ...(Number.isFinite(edge) && { edge: Math.round(edge * 1000) / 1000 }) };
+  }
   if (useCam) await orStop(Promise.race([waySaying, sleep(3000)]));   // "Hold it still" ends before anything is recorded
   if (cancel) return;
   // One practice breath per check, before its first recording: once the rhythm is known, later places (and a
@@ -877,6 +891,7 @@ function showResults() {
   resetRestart();
   show("sResults");
   renderResults();
+  logCameraCheck();
   (guideOn && guide.connected
     ? guide.finish(`The check is finished. Tell the person the result: say exactly this and nothing more, do not interpret it and do not name any illness: "${t(`overall.${overallKey}.title`)}. ${t(`overall.${overallKey}.text`)}"`)
     : Promise.resolve(false)).then((told) => told || $("sResults").hidden || say(`overall.${overallKey}`));
@@ -982,22 +997,54 @@ async function share() {
   const text = [t("share.heading", { date: dateTime(session.started) }), ...(session.quick ? [t("results.quickNote", { places: ORDER.length })] : []), `${$("overallTitle").textContent}.`, ...lines, "", t("results.disclaimer")].join("\n");
   const day = new Date(session.started).toISOString().slice(0, 10);
   const files = places().filter(listenable).map((c) => new File([toWav(session.audio[c])], `respirAI ${day} ${title(c).replace(/[^\p{L}\p{N} -]+/gu, "")}.wav`, { type: "audio/wav" }));
+  // How it was recorded, for the team (checkJson): a .json beside the recordings. Browsers that won't share a .json
+  // get it as .txt; if they won't share that either, the recordings go without it.
+  const details = JSON.stringify(checkJson(), null, 2), named = (ext, type) => new File([details], `respirAI ${day} details.${ext}`, { type });
+  const withJson = files.length ? [...files, named("json", "application/json")] : files;
   const sheet = { title: t("share.title"), text };
   if (native) {   // the phone app: Android's share sheet, with the recordings (else the summary alone)
     try {
-      await native.share({ ...sheet, files });
+      await native.share({ ...sheet, files: withJson });
     } catch (e) {
       if (e.name !== "AbortError") { console.warn("Share failed:", e); await native.share(sheet).catch(() => {}); }
     }
     return;
   }
   try {
-    if (files.length && navigator.canShare?.({ files })) await navigator.share({ ...sheet, files });
+    const asText = files.length ? [...files, named("txt", "text/plain")] : files;
+    const best = [withJson, asText, files].find((f) => f.length && navigator.canShare?.({ files: f }));
+    if (best) await navigator.share({ ...sheet, files: best });
     else if (navigator.share) await navigator.share(sheet);
     else print();
   } catch (e) {
     if (e.name !== "AbortError") { console.warn("Share failed:", e); print(); }   // AbortError: the share sheet was closed
   }
+}
+
+// What the team needs to look at a check afterwards (shared as a .json with the recordings): per place, the answer,
+// how the chest piece sounded when the recording started (contact), and with the camera the breaths it saw (breath)
+// and how placing went (camera: seconds, auto = the camera started it, cm from the place then, edge for the sides);
+// for the check, how the camera calibration went. Never the picture or the sound itself.
+function checkJson() {
+  return {
+    app: "respirAI", started: new Date(session.started).toISOString(), quick: session.quick, seconds: settings.seconds, demo: settings.demo || null,
+    camera: session.calInfo ? { calibration: session.calInfo } : null,
+    places: Object.fromEntries(places().filter((c) => session.results[c] || session.notes[c]).map((c) => {
+      const r = session.results[c] || {};
+      return [c, { finding: r.finding ?? null, confidence: r.confidence ?? null, quality: r.quality ?? null, ...session.notes[c] }];
+    })),
+  };
+}
+
+// In the console, after a check with the camera: how each place went (the same numbers as in the .json).
+function logCameraCheck() {
+  const rows = Object.fromEntries(places().filter((c) => session.notes[c]?.camera).map((c) => {
+    const n = session.notes[c];
+    return [c, { ...n.camera, contact: n.contact, breaths: n.breath ? n.breath.phases.length : 0, rate: n.breath?.rate ?? null }];
+  }));
+  if (!Object.keys(rows).length) return;
+  console.info("Camera guidance, this check:", session.calInfo);
+  console.table(rows);
 }
 
 // Listen / Stop: one recording at a time, with the waveform showing how far it has played.
