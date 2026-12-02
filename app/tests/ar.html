@@ -119,15 +119,20 @@ await until(() => $("pointTitle").textContent === "Top of the breastbone");
 check("first place: the camera instead of the drawing, calibration first", cam() && $("pointStep").textContent === "Camera setup, step 1 of 2" && $("pointTitle").textContent === "Top of the breastbone"
   && visible("btnCamSkip") && !visible("btnNow"), $("pointStep").textContent + " / " + $("pointTitle").textContent);
 check("…marked as staying on the phone", d.querySelector(".cam-badge").textContent === "Only on this phone" && frame.contentWindow.getComputedStyle($("cam")).display === "block");
+check("…a drawing of the breastbone, the notch marked; no place 'now' yet on the progress bar", $("sPoint").dataset.cal === "notch" && frame.contentWindow.getComputedStyle(d.querySelector(".cam-sketch")).display === "block"
+  && !d.querySelector("#progress i.now") && d.querySelectorAll("#progress i").length === 5, `${$("sPoint").dataset.cal} ${d.querySelectorAll("#progress i.now").length}`);
+check("…the words above the picture, not over it", !$("cam").contains($("camHint")) && $("camHint").getBoundingClientRect().bottom <= $("cam").getBoundingClientRect().top + 1);
 await sleep(400);
 check("the hint says what to do", $("camHint").textContent.length > 0, $("camHint").textContent);
 check("notch found (held still) → the tip", await until(() => $("pointTitle").textContent === "Bottom of the breastbone"), $("pointTitle").textContent);
 check("tip found → the first place, its directions on the picture", await until(() => $("pointTitle").textContent === "Base of the neck") && cam() && visible("btnNow") && !visible("btnCamSkip"), $("pointTitle").textContent);
+check("…the breastbone drawing gone, the first place 'now'", !$("sPoint").dataset.cal && frame.contentWindow.getComputedStyle(d.querySelector(".cam-sketch")).display === "none" && d.querySelectorAll("#progress i.now").length === 1);
 check("the calibration was taken (not average sizes)", !visible("notice"), $("notice").textContent);
-const ways = new Set();
-const started = await until(() => { ways.add($("camHint").textContent); return $("sPoint").classList.contains("breathing"); });
+const ways = new Set(), arrows = new Set();
+const started = await until(() => { ways.add($("camHint").textContent); arrows.add($("camHint").dataset.dir); return $("sPoint").classList.contains("breathing"); });
 check("held still on the place → the recording starts by itself", started && /Practice breath|seconds left/.test($("dialSub").textContent), $("dialSub").textContent);
 check("on the way: which way and how far, then 'that's the place'", [...ways].some((w) => /^Move it (up|down|to your (left|right)) \(\d+ cm\)$/.test(w)) && ways.has("That's the place. Hold it still."), [...ways].join(" | "));
+check("…with a big arrow for the way, a tick on the place", [...arrows].some((a) => ["up", "down", "left", "right"].includes(a)) && arrows.has("here"), [...arrows].join(","));
 check("the directions are said aloud, though the instructions aren't read", spoken.some((s) => /^(Move it (up|down|to your (left|right))|A little (higher|lower|to your (left|right)))\.$/.test(s)) && spoken.includes("That's the place. Hold it still.")
   && !spoken.some((s) => s.startsWith("Base of the neck")), spoken.join(" | "));
 const camStyle = frame.contentWindow.getComputedStyle($("cam"));
@@ -158,6 +163,7 @@ for (const next of ["Upper chest, right", "Left side", "Right side"]) {
 check("every front place started by itself", autos === 4, autos + " of 4");
 check("all 5 places (the front: the back is left out) → results, no tap needed", await until(() => visible("sResults")) && d.querySelectorAll("#resultList li").length === 5);
 check("camera off after the check", !cam() && $("camVideo").srcObject === null);
+check("…and a line saying what the light bands are", visible("breathLegend") && /breathing in, as the camera saw it/.test($("breathLegend").textContent));
 check("the breaths in the camera saw: bands on each waveform", [...d.querySelectorAll("#resultList .wave")].every((wv) => wv.querySelectorAll(".bands i").length >= 1),
   [...d.querySelectorAll("#resultList .wave")].map((wv) => wv.querySelectorAll(".bands i").length).join(","));
 const firstCode = d.querySelector("[data-listen]").dataset.listen, listenNow = () => d.querySelector(`[data-listen="${firstCode}"]`), labelsSeen = new Set();

@@ -199,8 +199,15 @@ function camHint(s, step, poor = false) {
     : step ? t(s.near ? "cam.hold" : "cam.find")
     : poor ? t("cam.contact")
     : here ? t("cam.here") : t(`cam.${s.dir}`, { n: Math.max(1, Math.round(s.cm)) });
-  $("camHint").classList.toggle("here", here);
-  if ($("camHint").textContent !== text) $("camHint").textContent = text;   // only when it changes: it is read out by screen readers
+  showHint(text, here, s.hand && !step && !poor && s.dir ? s.dir : "");
+}
+
+// The words above the picture; dir: a big arrow for the way to move ("up", … or "here": a tick), "" for none.
+function showHint(text, here = false, dir = "") {
+  const el = $("camHint");
+  el.classList.toggle("here", here);
+  if ((el.dataset.dir || "") !== dir) dir ? (el.dataset.dir = dir) : delete el.dataset.dir;
+  if (el.textContent !== text) el.textContent = text;   // only when it changes: it is read out by screen readers
 }
 
 // Which way to move, out loud, from where the camera sees the chest piece; the hands are busy and the eyes on the
@@ -250,8 +257,7 @@ async function frameCheck() {
     return await countdown(Infinity, () => {
       const s = ar.status(), f = s.framing || "noPerson", now = performance.now();
       const text = t(`cam.frame.${f}`);
-      $("camHint").classList.toggle("here", f === "ok");
-      if ($("camHint").textContent !== text) $("camHint").textContent = text;
+      showHint(text, f === "ok", f === "ok" ? "here" : "");
       okSince = f === "ok" ? okSince || now : 0;
       if (okSince && now - okSince >= FRAME_OK_MS) skip = true;
       if (f !== "ok" && (f !== said || now - saidAt > 10000) && now - saidAt > 4000) {
@@ -267,8 +273,7 @@ async function frameCheck() {
     calStep = null;
     ar.aim(null);
     $("btnFrameSkip").hidden = true;
-    $("camHint").textContent = "";
-    $("camHint").classList.remove("here");
+    showHint("");
   }
 }
 const FRAME_WHY = { dark: "the picture is too dark", noPerson: "nobody is in the picture", close: "part of the chest is out of the picture",
@@ -285,6 +290,7 @@ async function calibrate() {
   try {
     for (const step of ["notch", "tip"]) {
       calStep = step;
+      $("sPoint").dataset.cal = step;   // the drawing of the breastbone marks this bone
       pointTexts();
       if (settled()) enter($("pointStep"), $("pointTitle"), $("pointWhere"));
       tellGuide(`Camera setup, step ${step === "notch" ? 1 : 2} of 2. Say this to the person, briefly: "${t(`cam.${step}.where`)}"`)
@@ -294,6 +300,7 @@ async function calibrate() {
       const done = await countdown(Infinity, () => {
         const s = ar.status();
         camHint(s, step);
+        ar.hold(s.hand && s.near ? s.still / HOLD_MS : 0);   // a ring round the chest piece fills while it is held still
         if (s.hand && s.near && s.still >= HOLD_MS) { at = s.at; skip = true; }
       }, true);
       if (!done || skipped) break;
@@ -302,6 +309,7 @@ async function calibrate() {
     }
   } finally {
     calStep = null;
+    delete $("sPoint").dataset.cal;
     ar.aim(null);
     $("btnCamSkip").hidden = true;
   }
@@ -624,6 +632,8 @@ async function runSession(codes) {
 let pointCode = null;   // the place being recorded
 let placing = null;     // with the camera, while placing: { began, auto (the camera started it), last (its status) }
 function pointTexts(code = pointCode) {
+  // The places done and the one now (none while setting up the camera).
+  $("progress").innerHTML = places().map((c) => `<i class="${!calStep && c === code ? "now" : session.results[c] ? "done" : ""}"></i>`).join("");
   if (calStep === "frame") {   // the camera setup starts with where to sit
     $("pointStep").textContent = t("cam.frame.step");
     $("pointTitle").textContent = t("cam.frame.title");
@@ -652,21 +662,19 @@ async function recordPoint(code) {
   pointCode = code;
   $("sPoint").classList.remove("breathing");
   pointTexts(code);
-  $("progress").innerHTML = places().map((c) => `<i class="${c === code ? "now" : session.results[c] ? "done" : ""}"></i>`).join("");
   drawBody($("body"), p.view, (c) => (c === code ? "here" : ""));
   // The camera for the front places, once it works (it may still be starting for the first one: said on its picture,
   // with Stop working); the drawing otherwise.
   if (p.view === "front" && cameraStarting) {
     $("sPoint").classList.add("camera");
-    $("camHint").classList.remove("here");
-    $("camHint").textContent = t("cam.starting");
+    showHint(t("cam.starting"));
     $("btnNow").hidden = true;
   }
   const useCam = p.view === "front" && (await orStop(camera)) === true && !cancel;
   if (cancel) return;
   $("sPoint").classList.toggle("camera", useCam);
   camPoint = useCam;
-  $("camHint").textContent = "";
+  showHint("");
   let placed = false;
   if (useCam && !session.framed) {   // where to sit, once per check
     if (!(await frameCheck())) return;
@@ -719,6 +727,9 @@ async function recordPoint(code) {
       const poor = settledHere && sound !== "good";
       poorSince = poor ? poorSince || performance.now() : 0;
       camHint(s, null, poor);
+      // The ring round the chest piece: held still on the place (green), then, with poor sound, the wait before it
+      // starts anyway (amber).
+      ar.hold(!s.hand || s.dir !== "here" || sound === "none" ? 0 : poor ? (performance.now() - poorSince) / WEAK_MS : s.still / HOLD_MS, poor);
       sayWay(s, code, poor);
       placing.last = s;
       if (settledHere && (!poor || performance.now() - poorSince >= WEAK_MS)) skip = placing.auto = true;
@@ -1029,6 +1040,7 @@ function renderResults() {
     return li;
   }));
   listenButtons();
+  $("breathLegend").hidden = !codes.some((c) => listenable(c) && session.notes[c]?.breath);   // what the light bands are
 
   const earlier = pastChecks(key === "pending" ? null : { id: session.id, started: session.started, key, quick: session.quick, who: session.person })
     .filter((c) => c.id !== session.id && SHORT[c.key] && (!session.person || c.who === session.person)).sort((a, b) => b.started - a.started).slice(0, 3);

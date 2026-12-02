@@ -195,6 +195,7 @@ export default {
   "results.checked": "Verificare din {date}",
   "results.breath.in": "Inspiră · cameră",
   "results.breath.out": "Expiră · cameră",
+  "results.breath.legend": "Verde deschis pe o înregistrare: când inspirați, după cum a văzut camera.",
   "results.quickNote": "Test rapid: a fost verificat un singur loc. Pentru o imagine completă, faceți verificarea întreagă, cu toate cele {places} locuri.",
   "results.disclaimer": "Este doar un ajutor pentru depistare. Nu este un diagnostic. Consultați un medic.",
   "results.emergency": "Respirați foarte greu sau aveți dureri în piept? <b>Sunați acum la 112.</b>",

@@ -114,12 +114,21 @@
     <p id="pointWhere" class="lead"></p>
     <div class="stage">
       <svg id="body" class="body" viewBox="0 0 160 190" role="img" data-t-label="point.bodyLabel"></svg>
-      <!-- the camera guidance (ar/): the picture mirrored like a mirror, the place drawn on the body -->
+      <!-- the camera guidance (ar/): what to do, in big letters over the picture (the phone is on a stand, about 1 m
+           away), then the picture mirrored like a mirror, the place drawn on the body -->
+      <p id="camHint" class="cam-hint" aria-live="polite"></p>
       <div id="cam" class="cam">
         <video id="camVideo" playsinline muted></video>
         <canvas id="camCanvas" aria-hidden="true"></canvas>
         <span class="cam-badge" data-t="cam.local">Only on this phone</span>
-        <p id="camHint" class="cam-hint" aria-live="polite"></p>
+        <!-- while calibrating: where the notch and the tip of the breastbone are -->
+        <svg class="cam-sketch" viewBox="0 0 100 112" aria-hidden="true">
+          <path class="skin" d="M38 0V15M62 0V15M50 22C40 17 24 15 9 19M50 22C60 17 76 15 91 19M9 19C3 42 7 80 12 110M91 19C97 42 93 80 88 110"/>
+          <path class="rib" d="M55 36C68 33 78 38 86 48M55 52C68 49 78 54 86 64M45 36C32 33 22 38 14 48M45 52C32 49 22 54 14 64M50 86C60 94 72 98 86 96M50 86C40 94 28 98 14 96"/>
+          <path class="bone" d="M43 24H57L55.5 36L55 79L50 88L45 79L44.5 36Z"/>
+          <circle class="spot notch" cx="50" cy="23" r="5.5"/>
+          <circle class="spot tip" cx="50" cy="87" r="5.5"/>
+        </svg>
       </div>
       <div id="dial" class="dial">
         <svg viewBox="0 0 200 200" aria-hidden="true">
@@ -164,6 +173,7 @@
       <svg id="mapBack" class="body" viewBox="0 0 160 190"></svg>
     </div>
     <ul id="resultList" class="results"></ul>
+    <p id="breathLegend" class="hint legend" hidden><i></i><span data-t="results.breath.legend">Light green on a recording: when you were breathing in, as the camera saw it.</span></p>
     <p class="disclaimer" data-t="results.disclaimer">Screening aid only. Not a diagnosis. Consult a doctor.</p>
     <p class="emergency" data-t-html="results.emergency"></p>
     <button id="btnShare" class="btn primary" data-t="results.share">Share with a doctor</button>

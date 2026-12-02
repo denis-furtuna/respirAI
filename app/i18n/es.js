@@ -190,6 +190,7 @@ export default {
   "results.checked": "Revisión del {date}",
   "results.breath.in": "Inspira · cámara",
   "results.breath.out": "Espira · cámara",
+  "results.breath.legend": "Verde claro en una grabación: cuando inspiraba, según lo vio la cámara.",
   "results.quickNote": "Prueba rápida: solo se ha comprobado un punto. Para una imagen completa, haga la revisión entera de los {places} puntos.",
   "results.disclaimer": "Solo es una ayuda para el cribado. No es un diagnóstico. Consulte a un médico.",
   "results.emergency": "¿Gran dificultad para respirar o dolor en el pecho? <b>Llame ahora al 112.</b>",

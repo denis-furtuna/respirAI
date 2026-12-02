@@ -174,15 +174,35 @@ main { max-width: 520px; margin: 0 auto; padding: 12px 20px 28px; }
 #sPoint.camera .cam { display: block; }
 #sPoint.camera:not(.breathing) .stage { grid-template-columns: 1fr; padding: 8px; }
 #sPoint.camera .body, #sPoint.camera .dial { display: none; }
+#sPoint.camera:not(.breathing) .cam { max-height: 62dvh; }
 /* While recording, the breathing circle has the screen; the camera still follows the breathing, so its picture is
    kept playing out of sight (a video with display: none may stop getting pictures). */
 #sPoint.breathing .cam { position: fixed; left: 0; top: 0; width: 2px; height: 2px; max-height: none; opacity: 0; visibility: hidden; pointer-events: none; }
 #sPoint.camera.breathing .dial { display: block; }
 .cam video, .cam canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transform: scaleX(-1); }   /* like a mirror; the whole picture (ar/index.js sets the box to its shape) */
 .cam-badge { position: absolute; top: 10px; left: 10px; padding: 4px 10px; border-radius: 999px; background: rgb(0 0 0 / 0.55); color: #fff; font-size: 0.8rem; font-weight: 600; }
-.cam-hint { position: absolute; left: 10px; right: 10px; bottom: 10px; padding: 10px 14px; border-radius: 14px; background: rgb(0 0 0 / 0.62); color: #fff; font-weight: 600; text-align: center; line-height: 1.3; }
-.cam-hint:empty { display: none; }
-.cam-hint.here { background: rgb(29 122 76 / 0.9); }
+/* What to do, above the picture, never over it (the place and the hand are on the picture), big enough to read from
+   the stand; a big arrow for the way to move (data-dir, set by app.js), green on the place. */
+.cam-hint { display: none; align-items: center; justify-content: center; gap: 12px; min-height: 3.4rem; margin: 0; padding: 10px 16px; border-radius: 16px;
+  background: #0b1620; color: #fff; font: 700 1.3rem/1.25 var(--font); text-align: center; text-wrap: balance; }
+#sPoint.camera:not(.breathing) .cam-hint { display: flex; }
+.cam-hint:empty { visibility: hidden; }   /* keeps its room: the picture doesn't jump when words come */
+.cam-hint.here { background: #1d7a4c; }
+.cam-hint[data-dir]::before { flex: none; font-size: 2.4rem; line-height: 1; }
+.cam-hint[data-dir="up"]::before { content: "↑" / ""; }
+.cam-hint[data-dir="down"]::before { content: "↓" / ""; }
+.cam-hint[data-dir="left"]::before { content: "←" / ""; }   /* the picture is a mirror: the person's own left is on the left */
+.cam-hint[data-dir="right"]::before { content: "→" / ""; }
+.cam-hint[data-dir="here"]::before { content: "✓" / ""; }
+/* While calibrating: a drawing of the breastbone in a corner, the bone being looked for marked. */
+.cam-sketch { display: none; position: absolute; top: 10px; right: 10px; width: 84px; padding: 6px; border-radius: 14px; background: rgb(255 255 255 / 0.9); }
+#sPoint[data-cal] .cam-sketch { display: block; }
+.cam-sketch path { fill: none; stroke: #6b7c89; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.cam-sketch .rib { stroke: #a9b6c0; stroke-width: 1.8; }
+.cam-sketch .bone { fill: #e4ebf0; }
+.cam-sketch .spot { fill: #c3ccd3; }
+#sPoint[data-cal="notch"] .cam-sketch .notch, #sPoint[data-cal="tip"] .cam-sketch .tip { fill: #d43f2f; transform-box: fill-box; transform-origin: center; animation: sketch-dot 1.2s ease-in-out infinite; }
+@keyframes sketch-dot { 50% { transform: scale(1.35); } }
 
 .signal { display: flex; align-items: center; gap: 12px; font-size: 0.95rem; color: var(--muted); }
 .signal canvas { width: 96px; height: 32px; color: var(--primary); flex: none; }
@@ -222,11 +242,15 @@ main { max-width: 520px; margin: 0 auto; padding: 12px 20px 28px; }
 .wave svg { width: 100%; height: 100%; display: block; }
 .wave path { stroke: var(--primary); stroke-width: 1.5; opacity: 0.55; vector-effect: non-scaling-stroke; }
 /* The breaths in seen by the camera (ar/geometry.js breathPhases()), as light bands, and while playing a label. */
-.wave .bands i { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--ok) 16%, transparent); }
-.wave .breath-now { position: absolute; top: 4px; right: 6px; padding: 1px 8px; border-radius: 999px; background: var(--card, #fff); color: var(--text, inherit); font-size: 0.75rem; font-weight: 600; box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 30%, transparent); }
+.wave .bands i, .legend i { --band: color-mix(in srgb, var(--ok) 18%, transparent); }
+[data-theme="dark"] :is(.wave .bands i, .legend i) { --band: color-mix(in srgb, var(--ok) 30%, transparent); }   /* the dark card swallows a faint green */
+.wave .bands i { position: absolute; top: 0; bottom: 0; background: var(--band); }
+.wave .breath-now { position: absolute; top: 4px; right: 6px; padding: 1px 8px; border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 0.75rem; font-weight: 600; box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 30%, transparent); }
 .wave .played { display: none; position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--primary) 14%, transparent); border-right: 2px solid var(--primary); }
 .playing .wave .played { display: block; animation: played var(--dur) linear var(--delay) both; }   /* how far through the recording */
 @keyframes played { from { width: 0; } to { width: 100%; } }
+.legend { display: flex; gap: 10px; align-items: center; margin: 0 6px; }   /* what the bands are */
+.legend i { flex: none; width: 22px; height: 14px; border-radius: 4px; background: var(--band); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 35%, transparent); }
 #checkDate { margin-top: 8px; }
 .earlier h2 { font-size: 1.05rem; color: var(--muted); margin: 6px 0 8px; }
 .earlier ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; background: var(--surface); border-radius: 20px; box-shadow: var(--shadow); padding: 6px 16px; }

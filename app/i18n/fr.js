@@ -190,6 +190,7 @@ export default {
   "results.checked": "Contrôle du {date}",
   "results.breath.in": "Inspire · caméra",
   "results.breath.out": "Expire · caméra",
+  "results.breath.legend": "Vert clair sur un enregistrement : quand vous inspiriez, d'après la caméra.",
   "results.quickNote": "Test rapide : un seul endroit a été écouté. Pour une image complète, faites le contrôle entier des {places} endroits.",
   "results.disclaimer": "Aide au dépistage uniquement. Ce n'est pas un diagnostic. Consultez un médecin.",
   "results.emergency": "Forte gêne respiratoire ou douleur dans la poitrine ? <b>Appelez le 112 maintenant.</b>",

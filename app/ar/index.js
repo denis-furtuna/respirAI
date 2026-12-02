@@ -12,6 +12,8 @@
 //   ar.trace()                 since aim({ kind: "breath" }): [{ t (performance.now() ms), y (shoulders' height, in
 //                              shoulder widths, down is +) }]
 //   ar.status()                what the camera sees now (below); called about 20 times a second by the app
+//   ar.hold(part, slow)        a ring round the chest piece, part (0…1) full: how long it has been held still out of
+//                              the time needed (slow: waiting longer, for a better sound; drawn amber)
 //   ar.close()                 camera off
 //
 // status(): { person, hand, framing ("ok" or what is wrong: geometry.js framing()) } and, with a hand: at (body
@@ -31,6 +33,7 @@ export function createAr({ box, video, canvas, fake = false }) {
   let measured = {};    // how many pictures each of those comes from
   let generation = 0;   // a close() while the camera is still starting: it is switched off as soon as it has started
   let trace = [];       // the breathing, while goal is { kind: "breath" }
+  let held = { part: 0, slow: false };   // ar.hold()
   const steady = new Steady();
   const ctx = canvas.getContext("2d");
 
@@ -66,6 +69,7 @@ export function createAr({ box, video, canvas, fake = false }) {
       steady.clear();
       status = { person: false, hand: false };
       seen = 0;
+      held = { part: 0, slow: false };
     }
     if (next?.kind === "breath" && goal?.kind !== "breath") trace = [];
     goal = next;
@@ -235,7 +239,17 @@ export function createAr({ box, video, canvas, fake = false }) {
           ctx.stroke();
         }
       }
-      dot(hp, 11 * dpr, inside ? c.ok : "rgb(0 0 0 / 0.25)", "#fff", 3 * dpr);
+      dot(hp, 12 * dpr, inside ? c.ok : "rgb(0 0 0 / 0.25)", "#fff", 3 * dpr);
+      if (held.part > 0) {   // held still: the ring fills; full, the recording starts
+        const r = 21 * dpr;
+        dot(hp, r, null, "rgb(255 255 255 / 0.55)", 6 * dpr);
+        ctx.beginPath();
+        ctx.arc(hp.x, hp.y, r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * held.part);
+        ctx.strokeStyle = held.slow ? "#e9a23b" : c.ok;
+        ctx.lineWidth = 6 * dpr;
+        ctx.lineCap = "round";
+        ctx.stroke();
+      }
     }
   }
 
@@ -247,5 +261,6 @@ export function createAr({ box, video, canvas, fake = false }) {
     edges: () => ({ ...edges }),   // for the tests and the console
     setEdges(saved) { edges = { ...saved }; measured = {}; },   // a profile's sides, from an earlier check: measured again as it goes
     trace: () => trace.slice(),
+    hold(part, slow = false) { held = { part: Math.max(0, Math.min(1, part || 0)), slow }; },
   };
 }

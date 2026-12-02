@@ -190,6 +190,7 @@ export default {
   "results.checked": "Checked on {date}",
   "results.breath.in": "Breathing in · camera",
   "results.breath.out": "Breathing out · camera",
+  "results.breath.legend": "Light green on a recording: when you were breathing in, as the camera saw it.",
   "results.quickNote": "Quick test: only one place was checked. For a fuller picture, do the full check of all {places} places.",
   "results.disclaimer": "Screening aid only. Not a diagnosis. Consult a doctor.",
   "results.emergency": "Severe trouble breathing or chest pain? <b>Call 112 now.</b>",
