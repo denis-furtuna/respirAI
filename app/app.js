@@ -101,7 +101,10 @@ for (const [id, parse] of [
 function say(id, always = false) {   // always: even with the instructions not read aloud (the camera's directions)
   if (!settings.voice && !always) return Promise.resolve();
   const text = spokenText(id, t), lang = current();
-  return Promise.race([playClip(lang.code, id, text).then((played) => played || speak(text, lang.locale)), sleep(15000)]);
+  // One voice at a time: the phone's voice stops the clip and itself before speaking (speak(), playClip()), but a
+  // clip would not stop the phone's voice, so a sentence it is still saying (one with no clip yet) would go on under it.
+  const phoneQuiet = () => (native ? native.hush() : window.speechSynthesis?.cancel());
+  return Promise.race([playClip(lang.code, id, text, phoneQuiet).then((played) => played || speak(text, lang.locale)), sleep(15000)]);
 }
 function speak(text, locale) {
   if (native) return Promise.race([native.speak(text, locale).catch(() => {}), sleep(8000)]);

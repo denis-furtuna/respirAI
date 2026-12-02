@@ -54,8 +54,9 @@ export function preloadVoice(lang) {
 }
 
 // Plays the recorded clip for this text. Resolves true when it has been said (or was cut by stopClip or by the
-// next sentence), false when there is no usable clip: the caller then speaks the text itself.
-export async function playClip(lang, id, text) {
+// next sentence), false when there is no usable clip: the caller then speaks the text itself. before: called just
+// before the clip starts (to stop the phone's own voice).
+export async function playClip(lang, id, text, before) {
   stopClip();
   const mine = turn;
   const all = await manifest();
@@ -64,6 +65,8 @@ export async function playClip(lang, id, text) {
   const src = await load(lang, id);
   if (mine !== turn) return true;
   if (!src) return false;
+  await before?.();
+  if (mine !== turn) return true;
   audio = audio || new Audio();
   audio.src = src;
   const said = new Promise((resolve) => {

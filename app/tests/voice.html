@@ -63,8 +63,10 @@ player.end();
 // a clip whose text has changed is not played: the phone's voice says the current text
 $("btnBegin").click(); await sleep(600);
 check("text changed since the recording → the phone's voice says the new text", spoken.join() === text("en", "point.Tc") && played.length === 1, spoken.join() + " / " + played.join());
+const cancelledBefore = cancelled;
 $("btnNow").click(); await sleep(400);
 check("before the recording: the recorded breathing instruction", played.at(-1) === "voice/en/breathe.mp3" && player.playing && $("dialMain").textContent === "Get ready", played.at(-1) + " / " + $("dialMain").textContent);
+check("…and the phone's voice is stopped as the clip starts: never two voices at once", cancelled > cancelledBefore, `${cancelledBefore} → ${cancelled}`);
 await sleep(3000);
 check("the recording waits for the sentence to end", $("dialMain").textContent === "Get ready", $("dialMain").textContent);
 const pausedBefore = player.paused || 0;
