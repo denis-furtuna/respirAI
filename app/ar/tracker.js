@@ -157,7 +157,7 @@ async function cameraTracker(video) {
 // changes the room from the tests or the console: { light: 0-1, turned: true (half turned away) }.
 function fakeTracker() {
   const w = 640, h = 480, sw = 240, half = 0.62;   // the torso: 0.62 shoulder widths each side of the middle (average: about 0.5)
-  const body = (t) => ({ x: 320 + 6 * Math.sin(t / 1300), y: 150 + 3 * Math.sin(t / 1700) });
+  const body = (t) => ({ x: 320 + 6 * Math.sin(t / 1300), y: 150 + 1 * Math.sin(t / 1700) });   // sways, mostly sideways
   const bone = (t, b) => { const o = body(t); return { x: o.x, y: o.y + b * sw }; };
   const anatomy = { notch: 0.1, tip: 0.62 };
   const outline = new URLSearchParams(location.search).get("fakecam") !== "noedge";

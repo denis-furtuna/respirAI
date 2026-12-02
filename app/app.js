@@ -8,7 +8,7 @@ import { native } from "./native.js";   // null in a browser; the phone app's ow
 import { playClip, preloadVoice, spokenText, stopClip } from "./voice.js";
 import { guide } from "./guide.js";   // the voice guide: an ElevenLabs agent over this flow, when switched on and online
 import { createAr } from "./ar/index.js";   // the camera guidance: where the chest piece is, from the phone's camera
-import { DEFAULT_CAL, plausible } from "./ar/geometry.js";
+import { DEFAULT_CAL, breathPhases, phaseAt, plausible } from "./ar/geometry.js";
 import { quality } from "./ai/pipeline.js";   // the AI's own checks of a recording, here on the live sound
 
 // n is the contract number (0-6). x/y place the dot on the front or back drawing; names are in i18n/ (point.Tc.title…).
@@ -627,7 +627,7 @@ async function recordPoint(code) {
       sayWay(s, code, poor);
       if (settledHere && (!poor || performance.now() - poorSince >= WEAK_MS)) skip = true;
     }, true);
-    if (useCam) ar.aim(null);   // no camera work while recording: the phone's attention goes to the sound
+    if (useCam) ar.aim(null);   // until the recording: the camera then only follows the breathing
     $("btnNow").hidden = $("btnRecal").hidden = true;
     if (again && !cancel) session.cal = null;
   }
@@ -669,13 +669,25 @@ async function recordPoint(code) {
       session.practised = true;
     }
     recording = new Recording(settings.seconds);
-    recorded = await countdown(settings.seconds, (s, total) =>
-      dial(t(inhale() ? "point.in" : "point.out"), t("point.secondsLeft", { n: Math.ceil(total - s) }), s / total));
+    // With the camera: the shoulders' rise and fall while recording, for when the breaths in and out were (ar/geometry.js
+    // breathPhases(): sent with the recording, and shown while it is played back). No hand search meanwhile.
+    const recStart = performance.now();
+    if (useCam) ar.aim({ kind: "breath" });
+    recorded = await countdown(settings.seconds, (s, total) => {
+      dial(t(inhale() ? "point.in" : "point.out"), t("point.secondsLeft", { n: Math.ceil(total - s) }), s / total);
+      if (useCam) ar.status();   // a new picture into the trace (the drawing loop also does it, while it runs)
+    });
     samples = recording.samples.slice();
     recording = null;
+    if (useCam) {
+      const breath = breathPhases(ar.trace(), recStart, performance.now());
+      if (breath) session.notes[code].breath = breath;
+      console.info(`Camera guidance: breathing at ${code}:`, breath ? `${breath.phases.length} phases, ${breath.rate ?? "?"} a minute, depth ${breath.depth}` : "not seen");
+    }
   } finally {
     breathe(false);
     guide.hold(false);
+    if (useCam) ar.aim(null);
   }
   if (!recorded) return;
   send(CMD.done);
@@ -765,6 +777,7 @@ async function request(code, samples, sessionId) {
   }
   const notes = session?.id === sessionId ? session.notes[code] : null;   // optional fields (contract 2): how it was recorded
   if (notes?.contact) form.append("contact", notes.contact);
+  if (notes?.breath) form.append("breath", JSON.stringify(notes.breath));
   // retry: the recording is fine and can simply be sent again; otherwise it needs recording again.
   // error: a text key; the server's own words (English, technical) only go to the console.
   try {
@@ -896,7 +909,7 @@ function renderResults() {
     const li = document.createElement("li");
     li.className = v.cls;
     li.innerHTML = `<span class="mark">${icon(MARK[v.cls])}</span><div class="what"><b></b><span class="chip"></span><small></small></div>` +
-      (listenable(code) ? `<div class="wave" aria-hidden="true">${waveform(audio)}</div>` : "") + `<div class="acts"></div>`;
+      (listenable(code) ? `<div class="wave" aria-hidden="true">${breathBands(code, audio)}${waveform(audio)}<b class="breath-now" hidden></b></div>` : "") + `<div class="acts"></div>`;
     [li.querySelector("b").textContent, li.querySelector(".chip").textContent, li.querySelector("small").textContent] = [title(code), v.chip, detailOf(code, v)];
     const acts = li.querySelector(".acts");
     if (listenable(code)) {
@@ -921,6 +934,14 @@ function renderResults() {
 function detailOf(code, v) {
   const weak = session.notes[code]?.contact === "weak" && v.cls !== "todo";
   return [v.detail, weak && t("detail.weakContact")].filter(Boolean).join(" · ");
+}
+
+// The breaths in the camera saw while this place was recorded (notes.breath), as bands on its waveform.
+function breathBands(code, samples) {
+  const breath = session.notes[code]?.breath, seconds = samples.length / SAMPLE_RATE;
+  if (!breath || !seconds) return "";
+  const pct = (s) => `${Math.min(100, (100 * s) / seconds).toFixed(2)}%`;
+  return `<div class="bands">${breath.phases.filter((p) => p.phase === "in").map((p) => `<i style="left:${pct(p.from)};width:${pct(p.to - p.from)}"></i>`).join("")}</div>`;
 }
 
 // A recording's outline (min/max per column), worked out once per recording.
@@ -988,8 +1009,27 @@ function listen(code) {
   if (!again) {
     const seconds = play(session.audio[code], () => { playing = null; listenButtons(); });
     playing = { code, started: performance.now(), seconds };
+    followBreath(playing);
   }
   listenButtons();
+}
+
+// While a recording plays: "Breathing in" / "Breathing out" on its waveform, as the camera saw it at that moment
+// (not the AI's answer: where the breaths were, to listen for what happens in each).
+function followBreath(now) {
+  const breath = session.notes[now.code]?.breath;
+  if (!breath) return;
+  const tick = () => {   // the row is looked up each time: an answer arriving meanwhile draws the list again
+    const label = document.querySelector(`[data-listen="${now.code}"]`)?.closest("li").querySelector(".breath-now");
+    if (!label) return;
+    if (playing !== now) { label.hidden = true; return; }
+    const phase = phaseAt(breath, (performance.now() - now.started) / 1000);
+    label.hidden = !phase;
+    const text = phase ? t(`results.breath.${phase}`) : "";
+    if (label.textContent !== text) label.textContent = text;
+    setTimeout(tick, 100);   // a timer, not animation frames: those can stop (a phone saving battery, a hidden page)
+  };
+  tick();
 }
 
 function stopListening() {

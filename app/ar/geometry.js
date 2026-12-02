@@ -206,3 +206,76 @@ export class Steady {
     return last.t - since;
   }
 }
+
+// ---------- the breathing, from the shoulders ----------
+// While a place is recorded, the camera follows the height of the middle between the shoulders (ar.trace(): [{ t ms,
+// y in shoulder widths, down is +}]). Breathing in lifts them a little, breathing out lets them down. From that:
+// when each breath in and out was, in seconds from the start of the recording, for the AI (sent with the recording,
+// contract 2) and for the label shown while it is played back. Not a measurement for the person: no result is shown.
+export const BREATH = {
+  hz: 10,            // the trace is put on an even clock first
+  smooth: 0.7,       // seconds averaged over, against the landmarks' jitter
+  minDepth: 0.006,   // shoulder widths (about 2 mm): less than this from deepest in to deepest out is not seen
+  turn: 0.3,         // a turn counts once the shoulders have come back this part of the whole depth
+};
+
+// trace: from ar.trace(); from, to: the recording's start and end (performance.now() ms). Returns
+// { source: "camera", phases: [{ from, to, phase: "in" | "out" }], rate (breaths a minute, or null), depth } or null
+// (too few pictures, or no breathing seen).
+export function breathPhases(trace, from, to) {
+  const pts = (trace || []).filter((p) => p.t >= from - 1000 && p.t <= to + 1000 && Number.isFinite(p.y));
+  const seconds = (to - from) / 1000;
+  if (pts.length < 10 || seconds < 2) return null;
+  // On an even clock, up = +.
+  const n = Math.floor(seconds * BREATH.hz) + 1, s = new Float64Array(n);
+  for (let i = 0, j = 0; i < n; i++) {
+    const t = from + (i * 1000) / BREATH.hz;
+    while (j < pts.length - 2 && pts[j + 1].t < t) j++;
+    const [p, q] = [pts[j], pts[j + 1] || pts[j]];
+    const k = q.t > p.t ? Math.max(0, Math.min(1, (t - p.t) / (q.t - p.t))) : 0;
+    s[i] = -(p.y + k * (q.y - p.y));
+  }
+  // Leaning slowly in or out is not breathing: the straight line through it all is taken out.
+  const mt = (n - 1) / 2, ms = s.reduce((a, v) => a + v, 0) / n;
+  let num = 0, den = 0;
+  for (let i = 0; i < n; i++) { num += (i - mt) * (s[i] - ms); den += (i - mt) ** 2; }
+  const slope = den ? num / den : 0;
+  const half = Math.max(1, Math.round((BREATH.smooth * BREATH.hz) / 2));
+  const flat = Array.from(s, (v, i) => v - ms - slope * (i - mt));
+  const sm = flat.map((_, i) => {
+    let sum = 0, c = 0;
+    for (let k = Math.max(0, i - half); k <= Math.min(n - 1, i + half); k++) { sum += flat[k]; c++; }
+    return sum / c;
+  });
+  const sorted = [...sm].sort((a, b) => a - b), depth = sorted[Math.floor(0.95 * (n - 1))] - sorted[Math.floor(0.05 * (n - 1))];
+  if (!(depth >= BREATH.minDepth)) return null;
+  // The turns, with some give: deepest in (a peak) and deepest out (a trough), each only once the shoulders have come
+  // back BREATH.turn of the depth from it.
+  const give = BREATH.turn * depth, turns = [];
+  let dir = 0, hi = 0, lo = 0;
+  for (let i = 1; i < n; i++) {
+    if (dir >= 0 && sm[i] > sm[hi]) hi = i;
+    if (dir <= 0 && sm[i] < sm[lo]) lo = i;
+    if (dir >= 0 && sm[hi] - sm[i] > give && (dir > 0 || hi > lo)) { turns.push({ i: hi, top: true }); dir = -1; lo = i; }
+    else if (dir <= 0 && sm[i] - sm[lo] > give && (dir < 0 || lo > hi)) { turns.push({ i: lo, top: false }); dir = 1; hi = i; }
+  }
+  // The last turn, near the end: taken once the shoulders have come back half as far (the recording stops before more).
+  const end = n - 1, nearEnd = 0.15 * depth;
+  if (dir > 0 && hi < end - 2 && sm[hi] - sm[end] > nearEnd) turns.push({ i: hi, top: true });
+  else if (dir < 0 && lo < end - 2 && sm[end] - sm[lo] > nearEnd) turns.push({ i: lo, top: false });
+  if (!turns.length) return null;
+  const at = (i) => Math.round((i / BREATH.hz) * 100) / 100;
+  const phases = [];
+  const add = (a, b, phase) => { if (b > a) phases.push({ from: at(a), to: at(b), phase }); };
+  add(0, turns[0].i, turns[0].top ? "in" : "out");   // before the first turn: towards it
+  for (let k = 1; k < turns.length; k++) add(turns[k - 1].i, turns[k].i, turns[k - 1].top ? "out" : "in");
+  const last = turns.at(-1);
+  add(last.i, n - 1, last.top ? "out" : "in");
+  const gaps = (top) => turns.filter((x) => x.top === top).map((x) => x.i).map((i, k, all) => (k ? i - all[k - 1] : null)).filter((g) => g);
+  const g = gaps(true).length ? gaps(true) : gaps(false);
+  const rate = g.length ? Math.round((60 * BREATH.hz) / (g.reduce((a, b) => a + b, 0) / g.length) * 10) / 10 : null;
+  return { source: "camera", phases, rate, depth: Math.round(depth * 1000) / 1000 };
+}
+
+// The phase at a time (seconds from the recording's start), for the label while it is played back: "in", "out" or null.
+export const phaseAt = (breath, s) => breath?.phases.find((p) => s >= p.from && s < p.to)?.phase || null;

@@ -188,6 +188,8 @@ export default {
   "short.quick": "quick test",
 
   "results.checked": "Checked on {date}",
+  "results.breath.in": "Breathing in · camera",
+  "results.breath.out": "Breathing out · camera",
   "results.quickNote": "Quick test: only one place was checked. For a fuller picture, do the full check of all {places} places.",
   "results.disclaimer": "Screening aid only. Not a diagnosis. Consult a doctor.",
   "results.emergency": "Severe trouble breathing or chest pain? <b>Call 112 now.</b>",

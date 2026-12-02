@@ -5,7 +5,7 @@
 <pre id="out">running</pre>
 <iframe id="app" style="width:390px;height:844px"></iframe>
 <script type="module">
-import { DEFAULT_CAL, EDGE_INSET, SPOTS, STERNUM_CM, Steady, bodyEdge, bodyFrame, framing, guidance, handPoint, plausible, spot, sternum, toBody, toImage } from "/ar/geometry.js";
+import { DEFAULT_CAL, EDGE_INSET, SPOTS, STERNUM_CM, Steady, bodyEdge, bodyFrame, breathPhases, framing, guidance, handPoint, phaseAt, plausible, spot, sternum, toBody, toImage } from "/ar/geometry.js";
 const out = [];
 const check = (name, ok, extra = "") => out.push(`${ok ? "PASS" : "FAIL"} ${name} ${extra}`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -67,6 +67,17 @@ const elbow = bodyEdge(f, withArm, { a: 0, b: 0.5 }, 1, W, H), hung = bodyEdge(f
 check("an arm hanging against the side: the outline goes round the elbow, so no edge is taken", elbow > 0.78 && hung === null, `${elbow?.toFixed(3)} ${hung}`);
 check("…the arm lifted: the side's own edge", Math.abs(up - 0.66) < 0.03, up?.toFixed(3));
 check("far (more than 6 cm) or close: two ways of saying it", guidance(DEFAULT_CAL, "Al", { a: al.a, b: al.b - 10 * cm }).far && !guidance(DEFAULT_CAL, "Al", { a: al.a, b: al.b - 4 * cm }).far);
+// The breathing from the shoulders: in 2.5 s, out 3.5 s, 2 % of a shoulder width deep, with jitter and a slow lean.
+let seed = 7;
+const jitter = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 0.006;
+const rise = (t) => { const p = (t / 1000) % 6, k = p < 2.5 ? p / 2.5 : 1 - (p - 2.5) / 3.5; return 0.02 * (1 - Math.cos(Math.PI * k)) / 2; };
+const breathTrace = (depth = 1) => Array.from({ length: 240 }, (_, i) => ({ t: i * 66, y: 0.6 - depth * rise(i * 66) + jitter() + i * 0.00002 }));
+const br = breathPhases(breathTrace(), 1000, 13000);
+const turnsAt = br ? br.phases.slice(1).map((p) => p.from) : [];   // expected: 1.5 (top), 5, 7.5, 11 s
+check("breathing: in and out, from the shoulders' rise and fall", br && br.phases[0].phase === "in" && br.phases.every((p, i) => i === 0 || p.phase !== br.phases[i - 1].phase)
+  && turnsAt.length === 4 && [1.5, 5, 7.5, 11].every((x, i) => Math.abs(turnsAt[i] - x) < 0.45) && Math.abs(br.rate - 10) < 1.2, JSON.stringify(br));
+check("…what is playing at a moment", phaseAt(br, 0.5) === "in" && phaseAt(br, 3) === "out" && phaseAt(br, 6.5) === "in" && phaseAt(br, 30) === null);
+check("…none seen: no breathing, or too few pictures", breathPhases(breathTrace(0), 1000, 13000) === null && breathPhases(breathTrace().slice(0, 5), 0, 300) === null && breathPhases([], 0, 5000) === null);
 const st = new Steady();
 for (let t = 0; t <= 1000; t += 100) st.push(t, { a: 0.3, b: 0.2 + (t < 400 ? 0.2 : 0) });
 check("still: how long the hand has stayed put", st.for() === 600, st.for());
@@ -118,7 +129,9 @@ check("held still on the place → the recording starts by itself", started && /
 check("on the way: which way and how far, then 'that's the place'", [...ways].some((w) => /^Move it (up|down|to your (left|right)) \(\d+ cm\)$/.test(w)) && ways.has("That's the place. Hold it still."), [...ways].join(" | "));
 check("the directions are said aloud, though the instructions aren't read", spoken.some((s) => /^(Move it (up|down|to your (left|right))|A little (higher|lower|to your (left|right)))\.$/.test(s)) && spoken.includes("That's the place. Hold it still.")
   && !spoken.some((s) => s.startsWith("Base of the neck")), spoken.join(" | "));
-check("while breathing: no camera picture, the breathing circle", frame.contentWindow.getComputedStyle($("cam")).display === "none" && frame.contentWindow.getComputedStyle($("dial")).display !== "none");
+const camStyle = frame.contentWindow.getComputedStyle($("cam"));
+check("while breathing: no camera picture (kept playing out of sight), the breathing circle", camStyle.visibility === "hidden" && $("cam").offsetWidth <= 2
+  && frame.contentWindow.getComputedStyle($("dial")).display !== "none", `${camStyle.visibility} ${camStyle.opacity} ${$("cam").offsetWidth} ${$("sPoint").className}`);
 check("next place: the camera again, no second calibration", await until(() => $("pointTitle").textContent === "Upper chest, left" && !$("sPoint").classList.contains("breathing")) && cam(), $("pointTitle").textContent);
 let autos = 1;
 for (const next of ["Upper chest, right", "Left side", "Right side"]) {
@@ -144,10 +157,22 @@ for (const next of ["Upper chest, right", "Left side", "Right side"]) {
 check("every front place started by itself", autos === 4, autos + " of 4");
 check("all 5 places (the front: the back is left out) → results, no tap needed", await until(() => visible("sResults")) && d.querySelectorAll("#resultList li").length === 5);
 check("camera off after the check", !cam() && $("camVideo").srcObject === null);
+check("the breaths in the camera saw: bands on each waveform", [...d.querySelectorAll("#resultList .wave")].every((wv) => wv.querySelectorAll(".bands i").length >= 1),
+  [...d.querySelectorAll("#resultList .wave")].map((wv) => wv.querySelectorAll(".bands i").length).join(","));
+const firstCode = d.querySelector("[data-listen]").dataset.listen, listenNow = () => d.querySelector(`[data-listen="${firstCode}"]`), labelsSeen = new Set();
+listenNow().click();
+for (let i = 0; i < 35; i++) { const l = listenNow().closest("li").querySelector(".breath-now"); if (!l.hidden) labelsSeen.add(l.textContent); await sleep(100); }
+listenNow().click();
+await sleep(250);
+check("…and while one plays, 'Breathing in' / 'Breathing out' from the camera", labelsSeen.size >= 1 && [...labelsSeen].every((l) => /^Breathing (in|out) · camera$/.test(l))
+  && listenNow().closest("li").querySelector(".breath-now").hidden, [...labelsSeen].join(" | "));
 const rowText = (title) => [...d.querySelectorAll("#resultList li")].find((li) => li.querySelector("b").textContent === title)?.textContent || "";
 check("the place recorded while rubbing: 'weak contact' on its result, and only there", rowText("Upper chest, right").includes("weak contact")
   && [...d.querySelectorAll("#resultList li")].filter((li) => li.textContent.includes("weak contact")).length === 1, rowText("Upper chest, right"));
 const sent = await (await fetch("/log")).json();
+const breaths = sent.filter((e) => e.breath).map((e) => JSON.parse(e.breath));
+check("the breathing sent with each recording (contract 2's breath field)", breaths.length >= 5 && breaths.every((b) => b.source === "camera" && b.phases.length >= 1 && b.phases.every((p) => ["in", "out"].includes(p.phase) && p.to > p.from)),
+  breaths.map((b) => b.phases.map((p) => p.phase).join("")).join(" "));
 check("…sent with the recording: contact weak there, good elsewhere", sent.some((e) => e.point === "Ar" && e.contact === "weak") && sent.filter((e) => e.contact === "good").length >= 4,
   sent.map((e) => `${e.point}:${e.contact}`).join(" "));
 

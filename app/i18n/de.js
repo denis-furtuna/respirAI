@@ -188,6 +188,8 @@ export default {
   "short.quick": "Schnelltest",
 
   "results.checked": "Check vom {date}",
+  "results.breath.in": "Einatmen · Kamera",
+  "results.breath.out": "Ausatmen · Kamera",
   "results.quickNote": "Schnelltest: Nur eine Stelle wurde abgehört. Für ein vollständiges Bild machen Sie den ganzen Check mit allen {places} Stellen.",
   "results.disclaimer": "Nur eine Screening-Hilfe. Keine Diagnose. Fragen Sie Ihre Ärztin oder Ihren Arzt.",
   "results.emergency": "Starke Atemnot oder Brustschmerzen? <b>Rufen Sie jetzt die 112 an.</b>",
