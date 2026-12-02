@@ -37,8 +37,8 @@ export default {
   "ready.titleContinue": "Bereit zum Fortfahren",
   "ready.step1": "<b>Setzen Sie sich aufrecht hin</b> und entspannen Sie die Schultern.",
   "ready.step2": {
-    one: "<b>Setzen Sie das Bruststück</b> dort auf, wo der Bildschirm es zeigt: 7 Stellen, je {n} Sekunde.",
-    other: "<b>Setzen Sie das Bruststück</b> dort auf, wo der Bildschirm es zeigt: 7 Stellen, je {n} Sekunden.",
+    one: "<b>Setzen Sie das Bruststück</b> dort auf, wo der Bildschirm es zeigt: {places} Stellen, je {n} Sekunde.",
+    other: "<b>Setzen Sie das Bruststück</b> dort auf, wo der Bildschirm es zeigt: {places} Stellen, je {n} Sekunden.",
   },
   "ready.step3": "<b>Atmen Sie tief</b> durch den Mund und folgen Sie dem Kreis.",
   "ready.voice": "Anweisungen vorlesen",
@@ -174,7 +174,7 @@ export default {
   "short.quick": "Schnelltest",
 
   "results.checked": "Check vom {date}",
-  "results.quickNote": "Schnelltest: Nur eine Stelle wurde abgehört. Für ein vollständiges Bild machen Sie den ganzen Check mit allen 7 Stellen.",
+  "results.quickNote": "Schnelltest: Nur eine Stelle wurde abgehört. Für ein vollständiges Bild machen Sie den ganzen Check mit allen {places} Stellen.",
   "results.disclaimer": "Nur eine Screening-Hilfe. Keine Diagnose. Fragen Sie Ihre Ärztin oder Ihren Arzt.",
   "results.emergency": "Starke Atemnot oder Brustschmerzen? <b>Rufen Sie jetzt die 112 an.</b>",
   "results.share": "Ergebnisse an die Arztpraxis senden",

@@ -22,7 +22,7 @@ $("btnBegin").click(); await sleep(2500);
 check("warns there is no sound", $("signalText").parentElement.classList.contains("none"), $("signalText").textContent);
 for (let i = 0; i < 600 && $("sResults").hidden; i++) { if (!$("btnNow").hidden) $("btnNow").click(); await sleep(300); }
 const rows = [...d.querySelectorAll("#resultList li")].map((li) => li.querySelector("small").textContent);
-check("every place says no sound arrived", rows.length === 7 && rows.every((t) => t.startsWith("No sound arrived")), rows[0]);
+check("every place says no sound arrived", rows.length === 5 && rows.every((t) => t.startsWith("No sound arrived")), rows[0]);
 check("nothing uploaded", (await (await fetch("/log")).json()).length === 0);
 document.getElementById("out").textContent = out.join("\n") + "\nDONE";
 </script>

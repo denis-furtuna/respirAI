@@ -18,7 +18,7 @@ Guided lung sound check with the respirAI stethoscope. Not a medical device.
 ```
 respirAI guides you through listening to your lungs with the respirAI digital stethoscope, a small Bluetooth device.
 
-• The phone shows where to place the stethoscope: seven places on the chest, sides and back.
+• The phone shows where to place the stethoscope: five places on the chest and sides.
 • A breathing circle on the screen and the lights on the device pace your breathing.
 • Each recording is checked for quality and listened to by an AI that looks for crackles and wheezes.
 • You see a simple result for each place, can listen to the recordings, and can send them to a doctor.

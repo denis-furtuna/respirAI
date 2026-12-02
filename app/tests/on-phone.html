@@ -88,7 +88,7 @@ $("btnPractice").click(); await sleep(1000);
 $("btnBegin").click(); await sleep(500);
 await untilResults();
 const rows = [...d.querySelectorAll("#resultList li")].map((li) => `${li.className}:${li.querySelector(".chip").textContent}:${li.querySelector("small").textContent}`);
-check("results for all 7 places, from the phone: clear, 50 % (dummy answers)", rows.length === 7 && rows.every((r) => r === "ok:Clear:50% confidence"), rows.join(" | "));
+check("results for all 5 places, from the phone: clear, 50 % (dummy answers)", rows.length === 5 && rows.every((r) => r === "ok:Clear:50% confidence"), rows.join(" | "));
 check("overall: no unusual sounds", $("overall").className.includes("ok"), $("overallTitle").textContent);
 check("nothing sent to any server", (await (await fetch("/log")).json()).length === 0);
 

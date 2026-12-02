@@ -60,6 +60,7 @@ check("logo and lungs images load", [...d.querySelectorAll("img")].every((i) => 
 $("btnPractice").click();
 await sleep(1000);
 check("practice device → ready screen, no battery level (the device cannot measure it)", visible("sReady") && $("battery").hidden, $("battery").textContent);
+check("ready: the 5 front places (the back is left out for now)", /5 places, 5 seconds each/.test($("step2").textContent), $("step2").textContent);
 check("spoken instructions start off, even if they were on last time", $("btnVoice").getAttribute("aria-pressed") === "false" && visible("btnQuick"));
 $("btnBegin").click(); $("btnStop").click();   // a double-tap must not also press Stop, which sits where Begin was
 await sleep(500);
@@ -85,33 +86,33 @@ check("second place: no practice breath, recording at once", /Breathe (in|out)/.
 await untilResults();
 check("results screen", visible("sResults"));
 const rows = [...d.querySelectorAll("#resultList li")].map((li) => `${li.className}:${li.querySelector("b").textContent}:${li.querySelector(".chip").textContent}`);
-check("7 rows", rows.length === 7, "\n    " + rows.join("\n    "));
+check("5 rows: the front places (the back is left out)", rows.length === 5, "\n    " + rows.join("\n    "));
 check("overall = unusual sounds", $("overall").className.includes("warn"), $("overallTitle").textContent);
-check("body map coloured", d.querySelectorAll("#sResults .pt.ok").length === 3 && d.querySelectorAll("#sResults .pt.warn").length === 1 && d.querySelectorAll("#sResults .pt.unclear").length === 3);
+check("body map coloured", d.querySelectorAll("#sResults .pt.ok").length === 1 && d.querySelectorAll("#sResults .pt.warn").length === 1 && d.querySelectorAll("#sResults .pt.unclear").length === 3);
 const rowOf = (t) => [...d.querySelectorAll("#resultList li")].find((li) => li.querySelector("b").textContent === t);
 const btnOf = (li, t) => [...li.querySelectorAll("button")].find((b) => b.textContent.trim() === t);
-check("server hiccup -> Try again, bad request -> Record again", rowOf("Upper chest, right").textContent.includes("Not checked yet") && btnOf(rowOf("Upper chest, right"), "Try again") && !btnOf(rowOf("Upper back, left"), "Try again"));
+check("server hiccup -> Try again, bad request -> Record again", rowOf("Upper chest, right").textContent.includes("Not checked yet") && btnOf(rowOf("Upper chest, right"), "Try again") && !btnOf(rowOf("Left side"), "Try again"));
 btnOf(rowOf("Upper chest, right"), "Try again").click();
 check("try again -> still analysing", rowOf("Upper chest, right").textContent.includes("Still analysing"), $("overallTitle").textContent);
 await sleep(800);
-check("try again -> answer shown without leaving the screen", rowOf("Upper chest, right").className === "ok" && d.querySelectorAll("#sResults .pt.ok").length === 4 && visible("sResults"));
+check("try again -> answer shown without leaving the screen", rowOf("Upper chest, right").className === "ok" && d.querySelectorAll("#sResults .pt.ok").length === 2 && visible("sResults"));
 const log = await (await fetch("/log")).json();
-check("8 valid WAV uploads (one retried), one session, no practice audio in them", log.length === 8 && log.every((e) => e.wav_ok && e.seconds > 4.5 && e.seconds < 5.5) && new Set(log.map((e) => e.session_id)).size === 1, JSON.stringify(log.map((e) => e.seconds)));
-check("date, a waveform per recording, earlier checks", /^Checked on \d+ \w+/.test($("checkDate").textContent) && d.querySelectorAll("#resultList .wave path").length === 7
+check("6 valid WAV uploads (one retried), one session, no practice audio in them", log.length === 6 && log.every((e) => e.wav_ok && e.seconds > 4.5 && e.seconds < 5.5) && new Set(log.map((e) => e.session_id)).size === 1, JSON.stringify(log.map((e) => e.seconds)));
+check("date, a waveform per recording, earlier checks", /^Checked on \d+ \w+/.test($("checkDate").textContent) && d.querySelectorAll("#resultList .wave path").length === 5
   && !$("earlier").hidden && $("earlierList").textContent.includes("No unusual sounds") && JSON.parse(localStorage.getItem("respirai-checks")).length === 2, $("checkDate").textContent + " / " + $("earlierList").textContent);
 const w = frame.contentWindow;
 let shared = null;
 Object.defineProperty(w.navigator, "canShare", { value: () => true, configurable: true });
 Object.defineProperty(w.navigator, "share", { value: async (x) => { shared = x; }, configurable: true });
 $("btnShare").click(); await sleep(200);
-check("share: summary and the 7 recordings as WAV", shared && shared.files.length === 7 && shared.files.every((f) => f.type === "audio/wav" && f.size > 40000)
+check("share: summary and the 5 recordings as WAV", shared && shared.files.length === 5 && shared.files.every((f) => f.type === "audio/wav" && f.size > 40000)
   && shared.text.includes("Upper chest, left: Possible crackles (80% confidence)") && shared.text.includes("Not a diagnosis"), shared && shared.files[1].name + " | " + shared.text);
 check("'diagnosis' only in the disclaimer", (d.body.innerText.match(/diagnos/gi) || []).length === 1);
 
 // Listen: one recording at a time, Listen <-> Stop
 const listenBtns = () => [...d.querySelectorAll("[data-listen]")];
 const labels = () => listenBtns().map((b) => b.textContent.trim()).join(",");
-check("listen buttons on recorded places", listenBtns().length === 7, labels());
+check("listen buttons on recorded places", listenBtns().length === 5, labels());
 listenBtns()[0].click();
 check("listen -> stop, waveform shows progress", listenBtns()[0].closest("li").classList.contains("playing") && listenBtns()[0].textContent.trim() === "Stop" && listenBtns().filter((b) => b.textContent.trim() === "Stop").length === 1, labels());
 listenBtns()[2].click();
@@ -125,7 +126,7 @@ $("demo").value = "wheezes"; $("demo").dispatchEvent(new Event("change"));
 await sleep(500);
 await untilResults();
 const log2 = await (await fetch("/log")).json();
-check("record again in demo mode", log2.length === 9 && log2[8].demo === "true" && log2[8].point === "Lr");
+check("record again in demo mode", log2.length === 7 && log2[6].demo === "true" && log2[6].point === "Lr");
 const row = [...d.querySelectorAll("#resultList li")].find((li) => li.textContent.includes("Right side"));
 check("row updated", row.className === "warn" && row.textContent.includes("example recording"), row.textContent.replace(/\s+/g, " "));
 check("no Listen on an example result, playback stopped by leaving the screen", !row.querySelector("[data-listen]") && listenBtns().every((b) => b.textContent.trim() === "Listen"), labels());
@@ -148,7 +149,7 @@ check("quick test: results for that place only", visible("sResults") && quickRow
 check("quick test: map shows only the front, with one dot", !$("mapFront").hasAttribute("hidden") && $("mapBack").hasAttribute("hidden") && d.querySelectorAll("#mapFront .pt").length === 1 && $("mapFront").parentElement.classList.contains("one"));
 check("quick test: remembered as a quick test", JSON.parse(localStorage.getItem("respirai-checks"))[0].quick === true);
 $("btnRestart").click(); await sleep(500); $("btnRestart").click(); await sleep(600);
-check("after a quick test, a new check has all 7 places again", visible("sReady") && visible("btnQuick") && $("btnBegin").textContent === "Begin");
+check("after a quick test, a new check has all 5 places again", visible("sReady") && visible("btnQuick") && $("btnBegin").textContent === "Begin");
 $("btnBegin").click(); await sleep(1000); frame.contentWindow.history.back(); await sleep(800);
 check("phone back button during a recording → back to ready, page kept", visible("sReady") && frame.contentWindow.location.pathname === "/index.html");
 $("btnBegin").click(); await sleep(1000); $("btnStop").click(); await sleep(500);

@@ -37,8 +37,8 @@ export default {
   "ready.titleContinue": "Ready to continue",
   "ready.step1": "<b>Sit upright</b> and relax your shoulders.",
   "ready.step2": {
-    one: "<b>Place the chest piece</b> where the screen shows: 7 places, {n} second each.",
-    other: "<b>Place the chest piece</b> where the screen shows: 7 places, {n} seconds each.",
+    one: "<b>Place the chest piece</b> where the screen shows: {places} places, {n} second each.",
+    other: "<b>Place the chest piece</b> where the screen shows: {places} places, {n} seconds each.",
   },
   "ready.step3": "<b>Breathe deeply</b> through your mouth, following the circle.",
   "ready.voice": "Read the instructions aloud",
@@ -174,7 +174,7 @@ export default {
   "short.quick": "quick test",
 
   "results.checked": "Checked on {date}",
-  "results.quickNote": "Quick test: only one place was checked. For a fuller picture, do the full check of all 7 places.",
+  "results.quickNote": "Quick test: only one place was checked. For a fuller picture, do the full check of all {places} places.",
   "results.disclaimer": "Screening aid only. Not a diagnosis. Consult a doctor.",
   "results.emergency": "Severe trouble breathing or chest pain? <b>Call 112 now.</b>",
   "results.share": "Send the results to a doctor",

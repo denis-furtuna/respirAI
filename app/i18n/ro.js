@@ -37,9 +37,9 @@ export default {
   "ready.titleContinue": "Putem continua",
   "ready.step1": "<b>Stați drept</b> și relaxați umerii.",
   "ready.step2": {
-    one: "<b>Așezați capsula</b> unde arată ecranul: 7 locuri, {n} secundă fiecare.",
-    few: "<b>Așezați capsula</b> unde arată ecranul: 7 locuri, {n} secunde fiecare.",
-    other: "<b>Așezați capsula</b> unde arată ecranul: 7 locuri, {n} de secunde fiecare.",
+    one: "<b>Așezați capsula</b> unde arată ecranul: {places} locuri, {n} secundă fiecare.",
+    few: "<b>Așezați capsula</b> unde arată ecranul: {places} locuri, {n} secunde fiecare.",
+    other: "<b>Așezați capsula</b> unde arată ecranul: {places} locuri, {n} de secunde fiecare.",
   },
   "ready.step3": "<b>Respirați adânc</b> pe gură, după cercul de pe ecran.",
   "ready.voice": "Citește instrucțiunile cu voce tare",
@@ -179,7 +179,7 @@ export default {
   "short.quick": "test rapid",
 
   "results.checked": "Verificare din {date}",
-  "results.quickNote": "Test rapid: a fost verificat un singur loc. Pentru o imagine completă, faceți verificarea întreagă, cu toate cele 7 locuri.",
+  "results.quickNote": "Test rapid: a fost verificat un singur loc. Pentru o imagine completă, faceți verificarea întreagă, cu toate cele {places} locuri.",
   "results.disclaimer": "Este doar un ajutor pentru depistare. Nu este un diagnostic. Consultați un medic.",
   "results.emergency": "Respirați foarte greu sau aveți dureri în piept? <b>Sunați acum la 112.</b>",
   "results.share": "Trimiteți rezultatele medicului",

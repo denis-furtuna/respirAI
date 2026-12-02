@@ -132,7 +132,7 @@ await sleep(2400);
 check("while the stethoscope records: microphone off, agent silent", a.muted && a.volume === 0 && $("btnGuideMic").disabled && /Breathe/.test($("dialMain").textContent), $("dialMain").textContent + " / " + $("btnGuideMic").textContent);
 check("start_recording a second time does nothing", /Not possible/.test(await a.options.clientTools.start_recording({})));
 await until(() => visible("sResults"));
-check("after the recording: microphone and voice back", !a.muted && a.volume === 1);
+check("after the recording: microphone and voice back", await until(() => !a.muted && a.volume === 1, 5000));   // (muted again while it says the result: wait for that)
 await sleep(600);
 check("the agent is told the result, with the words on screen", a.messages.length === 2 && a.messages[1].includes($("overallTitle").textContent) && a.messages[1].includes("do not name any illness"), a.messages.at(-1));
 await until(() => a.ended, 5000);

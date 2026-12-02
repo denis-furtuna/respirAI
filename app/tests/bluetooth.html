@@ -34,7 +34,7 @@ const before = (await (await fetch("/log")).json()).length;
 $("btnBegin").click();
 for (let i = 0; i < 600 && $("sResults").hidden; i++) { if (!$("btnNow").hidden) $("btnNow").click(); await sleep(300); }
 const log = (await (await fetch("/log")).json()).slice(before);
-check("7 valid ~5 s WAVs despite small packets and losses", log.length === 7 && log.every((e) => e.wav_ok && e.seconds > 4.5), JSON.stringify(log.map((e) => e.seconds)));
+check("5 valid ~5 s WAVs despite small packets and losses", log.length === 5 && log.every((e) => e.wav_ok && e.seconds > 4.5), JSON.stringify(log.map((e) => e.seconds)));
 
 // 2. The device drops out in the middle of a session: the app reconnects by itself. 22 s of streaming: the first place
 //    (1.5 s connected, practice breath 6 s, recording 5 s, done 1.2 s) is finished, the second one is under way.

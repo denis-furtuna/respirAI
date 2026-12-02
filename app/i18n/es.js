@@ -37,8 +37,8 @@ export default {
   "ready.titleContinue": "Todo listo para continuar",
   "ready.step1": "<b>Siéntese con la espalda recta</b> y relaje los hombros.",
   "ready.step2": {
-    one: "<b>Coloque la campana</b> donde indique la pantalla: 7 puntos, {n} segundo cada uno.",
-    other: "<b>Coloque la campana</b> donde indique la pantalla: 7 puntos, {n} segundos cada uno.",
+    one: "<b>Coloque la campana</b> donde indique la pantalla: {places} puntos, {n} segundo cada uno.",
+    other: "<b>Coloque la campana</b> donde indique la pantalla: {places} puntos, {n} segundos cada uno.",
   },
   "ready.step3": "<b>Respire hondo</b> por la boca, siguiendo el círculo.",
   "ready.voice": "Leer las instrucciones en voz alta",
@@ -174,7 +174,7 @@ export default {
   "short.quick": "prueba rápida",
 
   "results.checked": "Revisión del {date}",
-  "results.quickNote": "Prueba rápida: solo se ha comprobado un punto. Para una imagen completa, haga la revisión entera de los 7 puntos.",
+  "results.quickNote": "Prueba rápida: solo se ha comprobado un punto. Para una imagen completa, haga la revisión entera de los {places} puntos.",
   "results.disclaimer": "Solo es una ayuda para el cribado. No es un diagnóstico. Consulte a un médico.",
   "results.emergency": "¿Gran dificultad para respirar o dolor en el pecho? <b>Llame ahora al 112.</b>",
   "results.share": "Enviar los resultados al médico",

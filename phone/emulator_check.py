@@ -159,8 +159,8 @@ def main(apk):
                " return !$('sResults').hidden && !document.querySelector('#resultList li.todo'); })()")
     check("a whole practice check reaches the results", bool(page.until(clicker, 300, step=1)))
     rows = page.js("[...document.querySelectorAll('#resultList li')].map(li => li.className + ':' + li.querySelector('.chip').textContent).join(' | ')")
-    # What the model finds in the practice device's made-up breathing is not the point here: 7 places, each with an answer.
-    check("7 places, all analysed on the phone", rows is not None and len(rows.split(" | ")) == 7 and "todo" not in rows, rows)
+    # What the model finds in the practice device's made-up breathing is not the point here: 5 places, each with an answer.
+    check("5 places, all analysed on the phone", rows is not None and len(rows.split(" | ")) == 5 and "todo" not in rows, rows)
     time.sleep(2)   # let the WebView paint the results before the picture
     screenshot("results")
 

@@ -62,8 +62,8 @@ class Handler(SimpleHTTPRequestHandler):
         if point == "Ar" and point not in self.server.failed_once:   # a server hiccup: the app should offer "Try again"
             self.server.failed_once.add(point)
             return self.send_json(503, {"error": "Stub overloaded"})
-        if point == "Pl":   # a refused recording: the app should ask for a new one
-            return self.send_json(400, {"error": "Stub error for Pl"})
+        if point == "Ll":   # a refused recording: the app should ask for a new one
+            return self.send_json(400, {"error": "Stub error for Ll"})
         finding = fields.get("demo_case") or {"Al": "crackles", "Lr": "unusable"}.get(point, "normal")
         return self.send_json(200, {"point": point, "finding": finding, "confidence": 0.8,
                                     "quality": 0.2 if finding == "unusable" else 0.9, "model_version": "stub", "latency_ms": 5,

@@ -22,7 +22,8 @@ const POINTS = {
   Lr: { n: 6, view: "front", x: 48, y: 110 },
 };
 const title = (code) => t(`point.${code}.title`);
-const ORDER = ["Tc", "Al", "Ar", "Ll", "Lr", "Pl", "Pr"];  // front, sides, back
+const ORDER = ["Tc", "Al", "Ar", "Ll", "Lr"];  // front, then sides. The back (Pl, Pr) is left out of the check for now:
+                                               // add it here again to bring it back (texts, drawing and device kept)
 const QUICK = ["Al"];   // the quick test: one place, upper chest left, easy to reach alone
 const BREATH_IN = 2.5, BREATH_OUT = 3.5;   // seconds: one breath in 6, so the default 12 s recording is breathe in, out, in, out
 const BREATH = BREATH_IN + BREATH_OUT; // one breath; also the practice breath before the first recording of a check
@@ -91,7 +92,7 @@ for (const [id, parse] of [
   });
 }
 
-// ---------- spoken instructions (for when the eyes are not on the screen, e.g. placing on the back) ----------
+// ---------- spoken instructions (for when the eyes are not on the screen, e.g. watching the camera's picture) ----------
 // Never while recording: the stethoscope would pick it up.
 // say("point.Tc"): the recorded voice (voice.js; clips made with ElevenLabs by dev/make_voice.mjs) when this sentence
 // has a clip in this language, else the phone's own voice (Android's in the phone app, the browser's otherwise).
@@ -160,7 +161,7 @@ const tellGuide = (message) => (guideOn ? guide.tell(message) : Promise.resolve(
 // A switch on the ready screen (settings.camera, off unless chosen; remembered). On, the front places show the person
 // in the camera, mirrored, with the place drawn on their body: once per check they show it their breastbone (the
 // notch at the top, then the tip), then for each place the app says which way to move, and starts the recording once
-// the chest piece has been held still on the place. "It's in place, start now" still works, and the back places keep
+// the chest piece has been held still on the place. "It's in place, start now" still works, and a back place (none for now) would keep
 // the drawing. The picture is analysed on the phone (MediaPipe) and never saved or sent. ?fakecam: a drawn person
 // instead of the camera, whose hand goes where it is asked (tests/ar.html, and a practice run without a camera).
 const fakeCam = params.has("fakecam");
@@ -385,7 +386,7 @@ function send(bytes) {
 }
 
 // ---------- session ----------
-// { id, started, codes: the places of this check (all 7, or QUICK), quick, results: {code: response}, audio: {code: Int16Array}, pending: [] }
+// { id, started, codes: the places of this check (ORDER, or QUICK), quick, results: {code: response}, audio: {code: Int16Array}, pending: [] }
 let session = null;
 let running = false, cancel = false, skip = false, lock = null;
 let wake = () => {};   // cuts short the one wait that is not a countdown: the spoken instruction before a recording
@@ -749,7 +750,7 @@ function showReady() {
   const partial = session && left > 0 && left < places().length;
   $("readyTitle").textContent = t(partial ? "ready.titleContinue" : "ready.title");
   $("btnBegin").textContent = partial ? t("ready.continue", { n: left }) : t("ready.begin");
-  $("step2").innerHTML = t("ready.step2", { n: settings.seconds });
+  $("step2").innerHTML = t("ready.step2", { n: settings.seconds, places: ORDER.length });
   $("btnQuick").hidden = partial;   // a quick test would start over and lose the places already recorded
   $("btnVoice").hidden = settings.agent === true;   // with the AI guide there is nothing to switch: it speaks (and reads, if it goes away)
   $("btnCamera").hidden = !canCamera;
@@ -798,11 +799,12 @@ function renderResults() {
   $("overallText").textContent = t(`overall.${key}.text`);
   $("checkDate").textContent = t("results.checked", { date: dateTime(session.started) });
   $("quickNote").hidden = !session.quick;
+  $("quickNote").textContent = t("results.quickNote", { places: ORDER.length });
   for (const [id, view] of [["mapFront", "front"], ["mapBack", "back"]]) {   // a quick test shows only the side it recorded
     drawBody($(id), view, (c) => verdicts[c].cls, codes);
     $(id).toggleAttribute("hidden", !codes.some((c) => POINTS[c].view === view));   // an <svg> has no .hidden property
   }
-  $("mapFront").parentElement.classList.toggle("one", codes.length < ORDER.length);
+  $("mapFront").parentElement.classList.toggle("one", !codes.some((c) => POINTS[c].view === "back"));   // one drawing: centred
 
   $("resultList").replaceChildren(...codes.map((code) => {
     const v = verdicts[code], audio = session.audio[code];
@@ -863,7 +865,7 @@ async function share() {
     const v = verdict(session.results[c]);
     return `• ${title(c)}: ${v.chip}${v.detail && v.cls !== "unclear" ? ` (${v.detail})` : ""}`;
   });
-  const text = [t("share.heading", { date: dateTime(session.started) }), ...(session.quick ? [t("results.quickNote")] : []), `${$("overallTitle").textContent}.`, ...lines, "", t("results.disclaimer")].join("\n");
+  const text = [t("share.heading", { date: dateTime(session.started) }), ...(session.quick ? [t("results.quickNote", { places: ORDER.length })] : []), `${$("overallTitle").textContent}.`, ...lines, "", t("results.disclaimer")].join("\n");
   const day = new Date(session.started).toISOString().slice(0, 10);
   const files = places().filter(listenable).map((c) => new File([toWav(session.audio[c])], `respirAI ${day} ${title(c).replace(/[^\p{L}\p{N} -]+/gu, "")}.wav`, { type: "audio/wav" }));
   const sheet = { title: t("share.title"), text };

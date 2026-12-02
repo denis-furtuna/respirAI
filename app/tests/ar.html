@@ -112,13 +112,7 @@ for (const next of ["Upper chest, right", "Left side", "Right side"]) {
   }
 }
 check("every front place started by itself", autos === 4, autos + " of 4");
-check("the back: the drawing again, and the button", await until(() => $("pointTitle").textContent === "Upper back, left") && !cam() && visible("btnNow")
-  && frame.contentWindow.getComputedStyle($("body")).display !== "none", $("pointTitle").textContent);
-for (let i = 0; i < 200 && !visible("sResults"); i++) {
-  if (visible("sPoint") && !$("btnNow").hidden) $("btnNow").click();
-  await sleep(300);
-}
-check("all 7 places → results", visible("sResults") && d.querySelectorAll("#resultList li").length === 7);
+check("all 5 places (the front: the back is left out) → results, no tap needed", await until(() => visible("sResults")) && d.querySelectorAll("#resultList li").length === 5);
 check("camera off after the check", !cam() && $("camVideo").srcObject === null);
 
 // A new check calibrates again; skipping it uses average sizes; Stop ends it at once.

@@ -64,16 +64,16 @@ check("results screen", !$("sResults").hidden);
 
 const contract = (a) => a.status === 200 && a.body && a.body.point === a.point && FINDINGS.includes(a.body.finding) && num01(a.body.confidence)
   && num01(a.body.quality) && typeof a.body.model_version === "string" && typeof a.body.latency_ms === "number" && (a.demo ? a.body.demo === true : !a.body.demo);
-check("7 answers, every one matches contract 2", answers.length === 7 && answers.every(contract),
+check("5 answers, every one matches contract 2", answers.length === 5 && answers.every(contract),
   answers.map((a) => `${a.point}:${a.status}:${a.body && a.body.finding}:${a.body && a.body.quality?.toFixed?.(2)}`).join(" "));
 const rows = [...d.querySelectorAll("#resultList li")];
-check("every place shows an answer, none an error", rows.length === 7 && rows.every((li) => !/server|analysed|understand/i.test(li.textContent)),
+check("every place shows an answer, none an error", rows.length === 5 && rows.every((li) => !/server|analysed|understand/i.test(li.textContent)),
   rows.map((li) => li.querySelector(".chip").textContent).join(", "));
 check("overall answer shown", ["warn", "ok", "unclear"].some((c) => $("overall").classList.contains(c)) && $("overallTitle").textContent.length > 0, $("overallTitle").textContent);
 
 const session = answers[0] && answers[0].session;
 const summary = await (await fetch(`/session/${session}/summary`)).json();
-check("GET /session/{id}/summary", summary.session_id === session && summary.points_recorded === 7 && summary.per_point.length === 7
+check("GET /session/{id}/summary", summary.session_id === session && summary.points_recorded === 5 && summary.per_point.length === 5
   && typeof summary.overall === "string", `overall=${summary.overall} confidence=${summary.confidence}`);
 
 // demo mode: an example instead of the recording
@@ -82,7 +82,7 @@ const leftSide = () => [...d.querySelectorAll("#resultList li")].find((li) => li
 leftSide().querySelector(".acts .btn:last-child").click(); await sleep(600);
 for (let i = 0; i < 300 && $("sResults").hidden; i++) { if (!$("sPoint").hidden && !$("btnNow").hidden) $("btnNow").click(); await sleep(300); }
 await sleep(1000);
-const demo = answers[7];
+const demo = answers[5];
 check("demo mode: answer marked demo, shown as an example", demo && contract(demo) && demo.body.demo === true && leftSide().textContent.includes("example recording"),
   demo ? `${demo.status} ${JSON.stringify(demo.body)}` : "no answer");
 $("demo").value = ""; $("demo").dispatchEvent(new Event("change"));

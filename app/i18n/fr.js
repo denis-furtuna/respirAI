@@ -37,8 +37,8 @@ export default {
   "ready.titleContinue": "Tout est prêt pour continuer",
   "ready.step1": "<b>Asseyez-vous le dos droit</b> et relâchez les épaules.",
   "ready.step2": {
-    one: "<b>Placez le pavillon</b> là où l'écran l'indique : 7 endroits, {n} seconde chacun.",
-    other: "<b>Placez le pavillon</b> là où l'écran l'indique : 7 endroits, {n} secondes chacun.",
+    one: "<b>Placez le pavillon</b> là où l'écran l'indique : {places} endroits, {n} seconde chacun.",
+    other: "<b>Placez le pavillon</b> là où l'écran l'indique : {places} endroits, {n} secondes chacun.",
   },
   "ready.step3": "<b>Respirez profondément</b> par la bouche, en suivant le cercle.",
   "ready.voice": "Lire les instructions à voix haute",
@@ -174,7 +174,7 @@ export default {
   "short.quick": "test rapide",
 
   "results.checked": "Contrôle du {date}",
-  "results.quickNote": "Test rapide : un seul endroit a été écouté. Pour une image complète, faites le contrôle entier des 7 endroits.",
+  "results.quickNote": "Test rapide : un seul endroit a été écouté. Pour une image complète, faites le contrôle entier des {places} endroits.",
   "results.disclaimer": "Aide au dépistage uniquement. Ce n'est pas un diagnostic. Consultez un médecin.",
   "results.emergency": "Forte gêne respiratoire ou douleur dans la poitrine ? <b>Appelez le 112 maintenant.</b>",
   "results.share": "Envoyer les résultats au médecin",
