@@ -226,6 +226,50 @@ function sayWay(s, code, poor = false) {
   }
 }
 
+// Once per check, before the camera setup: the person sits where the camera sees them well: enough light, both
+// shoulders and the chest in the picture, not too far, facing it (geometry.js framing()). What is wrong is on the
+// picture and said aloud (when it changes, and again every 10 s while it stays); 1 s of "ok", or "Continue anyway",
+// ends it. Resolves false when stopped.
+const FRAME_OK_MS = 1000;
+async function frameCheck() {
+  let okSince = 0, said = null, saidAt = 0;
+  calStep = "frame";
+  pointTexts();
+  if (settled()) enter($("pointStep"), $("pointTitle"), $("pointWhere"));
+  $("btnNow").hidden = true;
+  $("btnFrameSkip").hidden = false;
+  $("btnFrameSkip").onclick = () => { if (settled()) skip = true; };
+  const told = tellGuide(`Camera setup. Say this to the person, briefly: "${t("cam.frame.where")}"`)
+    .then((ok) => ok || cancel || calStep !== "frame" || say("cam.frame"));
+  ar.aim({ kind: "frame" });
+  try {
+    return await countdown(Infinity, () => {
+      const s = ar.status(), f = s.framing || "noPerson", now = performance.now();
+      const text = t(`cam.frame.${f}`);
+      $("camHint").classList.toggle("here", f === "ok");
+      if ($("camHint").textContent !== text) $("camHint").textContent = text;
+      okSince = f === "ok" ? okSince || now : 0;
+      if (okSince && now - okSince >= FRAME_OK_MS) skip = true;
+      if (f !== "ok" && (f !== said || now - saidAt > 10000) && now - saidAt > 4000) {
+        said = f;
+        saidAt = now;
+        told.then(() => {
+          if (calStep !== "frame" || cancel) return;
+          tellGuide(`The camera does not see the person well: ${FRAME_WHY[f]}. Tell them in a few words: "${text}"`).then((ok) => ok || say(`cam.frame.${f}`, true));
+        });
+      }
+    }, true);
+  } finally {
+    calStep = null;
+    ar.aim(null);
+    $("btnFrameSkip").hidden = true;
+    $("camHint").textContent = "";
+    $("camHint").classList.remove("here");
+  }
+}
+const FRAME_WHY = { dark: "the picture is too dark", noPerson: "nobody is in the picture", close: "part of the chest is out of the picture",
+  far: "the person is too far away", turned: "the person is turned to one side, or leaning" };
+
 // Once per check, before its first front place: the notch at the top of the breastbone, then its tip. Resolves when
 // done or skipped (average proportions); session.cal is then set. Stop ends it like everything else.
 async function calibrate() {
@@ -494,6 +538,12 @@ async function runSession(codes) {
 
 let pointCode = null;   // the place being recorded
 function pointTexts(code = pointCode) {
+  if (calStep === "frame") {   // the camera setup starts with where to sit
+    $("pointStep").textContent = t("cam.frame.step");
+    $("pointTitle").textContent = t("cam.frame.title");
+    $("pointWhere").textContent = t("cam.frame.where");
+    return;
+  }
   if (calStep) {   // the camera calibration, before the first front place
     $("pointStep").textContent = t("cam.setup", { n: calStep === "notch" ? 1 : 2 });
     $("pointTitle").textContent = t(`cam.${calStep}.title`);
@@ -532,6 +582,10 @@ async function recordPoint(code) {
   camPoint = useCam;
   $("camHint").textContent = "";
   let placed = false;
+  if (useCam && !session.framed) {   // where to sit, once per check
+    if (!(await frameCheck())) return;
+    session.framed = true;
+  }
   for (let again = true; again;) {   // again: "Show the breastbone again", then this place
     again = false;
     if (useCam && !session.cal) {

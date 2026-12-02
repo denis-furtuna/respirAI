@@ -4,15 +4,21 @@
 //
 //   const ar = createAr({ box, video, canvas, fake })
 //   await ar.open()            camera and MediaPipe (asks for the camera the first time); throws if not possible
-//   ar.aim(goal)               what to look for: { kind: "notch" } or { kind: "tip", notch } (the calibration),
-//                              { kind: "spot", code, cal, marks: [{ code, done }] } (a place), or null (pause: no work)
+//   ar.aim(goal)               what to look for: { kind: "frame" } (is the person well placed? status().framing),
+//                              { kind: "notch" } or { kind: "tip", notch } (the calibration),
+//                              { kind: "spot", code, cal, marks: [{ code, done }] } (a place),
+//                              { kind: "breath" } (the shoulders' rise and fall while recording: ar.trace()),
+//                              or null (pause: no work)
+//   ar.trace()                 since aim({ kind: "breath" }): [{ t (performance.now() ms), y (shoulders' height, in
+//                              shoulder widths, down is +) }]
 //   ar.status()                what the camera sees now (below); called about 20 times a second by the app
 //   ar.close()                 camera off
 //
-// status(): { person, hand } and, with a hand: at (body coordinates), still (ms it has held still);
+// status(): { person, hand, framing ("ok" or what is wrong: geometry.js framing()) } and, with a hand: at (body
+// coordinates), still (ms it has held still);
 // calibrating: near (where that bone could be); a place: cm, dir ("here", "up", "down", "left", "right"), far,
 // along, side, and for a side place edge (true once the body's outline there has been measured).
-import { SIDES, Steady, armOn, bodyEdge, bodyFrame, expected, guidance, handPoint, shoulderWidth, spot, toBody, toImage, zoneRadius } from "./geometry.js";
+import { SIDES, Steady, armOn, bodyEdge, bodyFrame, expected, framing, guidance, handPoint, shoulderWidth, spot, toBody, toImage, zoneRadius } from "./geometry.js";
 import { openTracker } from "./tracker.js";
 
 const SMOOTH = 0.35;      // how much of each new picture goes into the body frame and hand: steadier marks, a little lag
@@ -24,6 +30,7 @@ export function createAr({ box, video, canvas, fake = false }) {
   let edges = {};       // measured outline per side place this check: { Ll, Lr } in shoulder widths
   let measured = {};    // how many pictures each of those comes from
   let generation = 0;   // a close() while the camera is still starting: it is switched off as soon as it has started
+  let trace = [];       // the breathing, while goal is { kind: "breath" }
   const steady = new Steady();
   const ctx = canvas.getContext("2d");
 
@@ -53,9 +60,17 @@ export function createAr({ box, video, canvas, fake = false }) {
   }
 
   function aim(next) {
-    if (next?.kind !== goal?.kind || next?.code !== goal?.code) steady.clear();
+    if (next?.kind !== goal?.kind || next?.code !== goal?.code) {
+      // Something else to look for: nothing from the last goal carries over (its "near" and "still" would be taken
+      // at once), and the next status() works it out again from the latest picture.
+      steady.clear();
+      status = { person: false, hand: false };
+      seen = 0;
+    }
+    if (next?.kind === "breath" && goal?.kind !== "breath") trace = [];
     goal = next;
     tracker?.pause(!goal);
+    tracker?.hands?.(goal?.kind !== "breath" && goal?.kind !== "frame");   // no hand search when none is needed
     tracker?.measure?.(!!(goal?.kind === "spot" && SIDES[goal.code]));   // the body's outline: only for the sides
     if (!goal) { frame = hand = null; status = { person: false, hand: false }; }
     else requestAnimationFrame(draw);
@@ -75,16 +90,24 @@ export function createAr({ box, video, canvas, fake = false }) {
     const seenNow = tracker?.latest();
     if (!goal || !seenNow || seenNow.t === seen) return;
     seen = seenNow.t;
-    const f = bodyFrame(seenNow.pose, seenNow.w, seenNow.h);
+    const f = bodyFrame(seenNow.pose, seenNow.w, seenNow.h), placed = framing(seenNow.pose, seenNow.w, seenNow.h, seenNow.light ?? null);
     if (!f) {
       frame = hand = null;
       steady.clear();
-      status = { person: false, hand: false };
+      status = { person: false, hand: false, framing: placed };
       return;
     }
     const o = blend(frame?.o, f.o), uEnd = blend(frame && { x: frame.o.x + frame.u.x, y: frame.o.y + frame.u.y }, { x: f.o.x + f.u.x, y: f.o.y + f.u.y });
     const u = { x: uEnd.x - o.x, y: uEnd.y - o.y };
     frame = { o, u, v: { x: -u.y, y: u.x }, w: seenNow.w, h: seenNow.h };
+    if (goal.kind === "frame" || goal.kind === "breath") {
+      // The breathing: the height of the middle between the shoulders in this picture (not smoothed: the smoothing
+      // would lag the breath), in shoulder widths so it doesn't depend on how far away the person is.
+      if (goal.kind === "breath") trace.push({ t: seenNow.t, y: f.o.y / shoulderWidth(frame) });
+      hand = null;
+      status = { person: true, hand: false, framing: placed };
+      return;
+    }
 
     // A side place: how far out the body goes at its height (from the outline), smoothed. The sternum line at that
     // height is where the scan starts; the arm on that side must be lifted away from it (bodyEdge). Once the hand is
@@ -117,13 +140,13 @@ export function createAr({ box, video, canvas, fake = false }) {
     if (!next) {
       hand = null;
       steady.clear();
-      status = { person: true, hand: false };
+      status = { person: true, hand: false, framing: placed };
       return;
     }
     hand = sameAs ? blend(hand, next) : next;
     const at = toBody(frame, hand);
     steady.push(seenNow.t, at);
-    status = { person: true, hand: true, at, still: steady.for() };
+    status = { person: true, hand: true, framing: placed, at, still: steady.for() };
     if (goal.kind === "spot") Object.assign(status, guidance(goal.cal, goal.code, at, edges), { edge: Number.isFinite(edges[goal.code]) });
     else {
       const ex = expected(goal.kind, goal.notch);
@@ -191,7 +214,7 @@ export function createAr({ box, video, canvas, fake = false }) {
       const inside = status.dir === "here";
       dot(aimAt, r * pulse, inside ? "rgb(29 122 76 / 0.35)" : "rgb(212 63 47 / 0.28)", inside ? c.ok : c.here, 3 * dpr);
       dot(aimAt, 4 * dpr, inside ? c.ok : c.here);
-    } else {
+    } else if (goal.kind === "notch" || goal.kind === "tip") {
       // Calibrating: where that bone usually is, from the shoulders, so the person knows roughly where to look.
       dashed(px(expected(goal.kind, goal.notch).at), 0.09 * unit);
       if (goal.kind === "tip") dot(px(goal.notch), 6 * dpr, c.primary, "#fff", 2 * dpr);   // the notch, already found
@@ -222,5 +245,7 @@ export function createAr({ box, video, canvas, fake = false }) {
     aim,
     status() { refresh(); return status; },
     edges: () => ({ ...edges }),   // for the tests and the console
+    setEdges(saved) { edges = { ...saved }; measured = {}; },   // a profile's sides, from an earlier check: measured again as it goes
+    trace: () => trace.slice(),
   };
 }

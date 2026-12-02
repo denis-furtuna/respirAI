@@ -138,6 +138,31 @@ export function bodyEdge(frame, inside, from, side, w, h, arm = null) {
 
 export const zoneRadius = (cal) => ZONE * sternum(cal).length;   // shoulder widths
 
+// Is the person well placed for the camera, before anything else? "dark", "noPerson", "close" (part of the chest
+// out of the picture: too close, or the phone aimed too high), "far" (too small to follow a hand), "turned" (half
+// turned away, or leaning to one side) or "ok". light: how bright the picture is (0-1, the tracker), or null.
+export const FRAMING = {
+  dark: 0.15,       // a picture darker than this: MediaPipe finds no one, or wobbles
+  far: 0.16,        // shoulders narrower than this part of the picture's width
+  turned: 0.5,      // one shoulder this much further away than the other (shoulder widths, MediaPipe's depth)
+  tilt: 15,         // the shoulders' line more than this many degrees off level
+  // These body points must be in the picture: out past the sides, from just above the shoulders to below the side places.
+  needs: [[-0.85, -0.1], [0.85, -0.1], [-0.85, 0.75], [0.85, 0.75]],
+};
+
+export function framing(pose, w, h, light = null) {
+  if (light !== null && light < FRAMING.dark) return "dark";
+  const f = bodyFrame(pose, w, h);
+  if (!f) return "noPerson";
+  const off = (p) => p.x < 0 || p.y < 0 || p.x > w || p.y > h;
+  if (FRAMING.needs.some(([a, b]) => off(toImage(f, { a, b })))) return "close";
+  if (shoulderWidth(f) < FRAMING.far * w) return "far";
+  const tilt = (Math.abs(Math.atan2(f.u.y, f.u.x)) * 180) / Math.PI;
+  const [s1, s2] = SHOULDERS.map((i) => pose[i]);
+  const depth = (Math.abs((s1.z ?? 0) - (s2.z ?? 0)) * w) / shoulderWidth(f);   // MediaPipe's z is on the picture's x scale
+  return tilt > FRAMING.tilt || depth > FRAMING.turned ? "turned" : "ok";
+}
+
 // A calibration the body could have: the tip below the notch by a plausible length, the sternum near upright, the
 // notch near the middle between the shoulders. Anything else was a hand somewhere else.
 export function plausible(cal) {

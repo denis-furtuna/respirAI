@@ -5,7 +5,7 @@
 <pre id="out">running</pre>
 <iframe id="app" style="width:390px;height:844px"></iframe>
 <script type="module">
-import { DEFAULT_CAL, EDGE_INSET, SPOTS, STERNUM_CM, Steady, bodyEdge, bodyFrame, guidance, handPoint, plausible, spot, sternum, toBody, toImage } from "/ar/geometry.js";
+import { DEFAULT_CAL, EDGE_INSET, SPOTS, STERNUM_CM, Steady, bodyEdge, bodyFrame, framing, guidance, handPoint, plausible, spot, sternum, toBody, toImage } from "/ar/geometry.js";
 const out = [];
 const check = (name, ok, extra = "") => out.push(`${ok ? "PASS" : "FAIL"} ${name} ${extra}`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -18,6 +18,19 @@ const f = bodyFrame(pose({ x: 440, y: 150 }, { x: 200, y: 150 }), W, H);
 check("body frame: between the shoulders, a shoulder width long, pointing to the picture's right", near(f.o.x, 320) && near(f.o.y, 150) && near(f.u.x, 240) && near(f.u.y, 0) && near(f.v.y, 240));
 const swapped = bodyFrame(pose({ x: 200, y: 150 }, { x: 440, y: 150 }), W, H);
 check("shoulders told apart by where they are, not by MediaPipe's left/right", near(swapped.u.x, 240));
+const sits = (l, r, z = [0, 0]) => { const p = pose(l, r); p[11].z = z[0]; p[12].z = z[1]; return p; };
+const placedAs = {
+  ok: framing(sits({ x: 440, y: 150 }, { x: 200, y: 150 }), W, H, 0.6),
+  dark: framing(sits({ x: 440, y: 150 }, { x: 200, y: 150 }), W, H, 0.05),
+  noPerson: framing(null, W, H, 0.6),
+  close: framing(sits({ x: 540, y: 150 }, { x: 100, y: 150 }), W, H, 0.6),
+  low: framing(sits({ x: 440, y: 330 }, { x: 200, y: 330 }), W, H, 0.6),
+  far: framing(sits({ x: 340, y: 150 }, { x: 300, y: 150 }), W, H, 0.6),
+  turned: framing(sits({ x: 440, y: 150 }, { x: 200, y: 150 }, [0.15, -0.15]), W, H, 0.6),
+  tilted: framing(sits({ x: 440, y: 100 }, { x: 200, y: 200 }), W, H, 0.6),
+};
+check("where to sit: ok, dark, nobody, too close, chest cut off below, too far, turned, leaning", placedAs.ok === "ok" && placedAs.dark === "dark" && placedAs.noPerson === "noPerson"
+  && placedAs.close === "close" && placedAs.low === "close" && placedAs.far === "far" && placedAs.turned === "turned" && placedAs.tilted === "turned", JSON.stringify(placedAs));
 check("a shoulder not seen → no body", bodyFrame(pose({ x: 440, y: 150 }, { x: 200, y: 150 }, 0.2), W, H) === null && bodyFrame(null, W, H) === null);
 const p = { x: 371, y: 222 }, back = toImage(f, toBody(f, p));
 check("picture → body → picture", near(back.x, p.x) && near(back.y, p.y));
@@ -82,7 +95,14 @@ await sleep(500);
 // What is said aloud: the instructions are not read aloud (that switch is off), but the camera's directions are.
 const w = frame.contentWindow, spoken = [];
 w.speechSynthesis.speak = (u) => { spoken.push(u.text); setTimeout(() => u.onend?.(), 300); };
+w.fakeScene = { light: 0.05, turned: false };   // a dark room to begin with
 $("btnBegin").click();
+const darkSaid = await until(() => $("pointTitle").textContent === "Sit in front of the camera" && $("camHint").textContent.startsWith("It's too dark"));
+check("first: where to sit; a dark room is said on the picture", darkSaid && $("pointStep").textContent === "Camera setup" && visible("btnFrameSkip") && !visible("btnNow"), $("pointTitle").textContent + " / " + $("camHint").textContent);
+check("…and aloud (though the instructions aren't read aloud)", await until(() => spoken.includes("It's too dark. Turn on a light, or face a window.")) && !spoken.some((s) => s.startsWith("Sit up straight")), spoken.join(" | "));
+w.fakeScene.light = 0.6; w.fakeScene.turned = true;
+check("lit, but turned away: said so, and it waits", await until(() => $("camHint").textContent.startsWith("Face the phone straight on")) && $("pointTitle").textContent === "Sit in front of the camera", $("camHint").textContent);
+w.fakeScene.turned = false;
 await until(() => $("pointTitle").textContent === "Top of the breastbone");
 check("first place: the camera instead of the drawing, calibration first", cam() && $("pointStep").textContent === "Camera setup, step 1 of 2" && $("pointTitle").textContent === "Top of the breastbone"
   && visible("btnCamSkip") && !visible("btnNow"), $("pointStep").textContent + " / " + $("pointTitle").textContent);
