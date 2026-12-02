@@ -88,6 +88,10 @@
       <li><span>2</span><p id="step2"></p></li>
       <li><span>3</span><p data-t-html="ready.step3"></p></li>
     </ol>
+    <button id="btnPerson" class="row-btn" hidden>
+      <span id="personText"></span><b data-t="ready.change">Change</b>
+      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+    </button>
     <button id="btnVoice" class="toggle" aria-pressed="false">
       <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>
       <span data-t="ready.voice">Read the instructions aloud</span><i class="switch"></i>
@@ -192,6 +196,12 @@
         <option value="dark" data-t="settings.theme.dark">Dark</option>
       </select>
     </label>
+    <label><span data-t="settings.profiles">Who uses this phone</span>
+      <select id="profiles">
+        <option value="off" data-t="settings.profiles.off">One person</option>
+        <option value="on" data-t="settings.profiles.on">Several people (profiles)</option>
+      </select>
+    </label>
     <p class="muted team" data-t="settings.team">For the team. Not needed for a normal check.</p>
     <label><span data-t="settings.server">AI server address</span> <input id="server" type="url" autocomplete="off"></label>
     <label><span data-t="settings.seconds">Seconds per place</span> <input id="seconds" type="number" min="5" max="20"></label>
@@ -209,6 +219,19 @@
     <p id="stats" class="muted small"></p>
     <a id="micTest" class="btn secondary small" href="mic-test.html" data-t="settings.micTest">Microphone test</a>
     <button type="button" id="btnForget" class="btn secondary small" data-t="settings.forget">Forget earlier checks</button>
+    <button class="btn primary small" value="close" data-t="settings.done">Done</button>
+  </form>
+</dialog>
+
+<dialog id="people">
+  <form method="dialog">
+    <h2 data-t="people.title">Who is the check for?</h2>
+    <p class="muted small" data-t="people.hint">Each person's earlier checks, and where their breastbone is for the camera, are kept on this phone.</p>
+    <div id="peopleList" class="language-list"></div>
+    <div class="add-person">
+      <input id="personName" maxlength="30" autocomplete="off" enterkeyhint="done">
+      <button type="button" id="btnAddPerson" class="btn secondary small" data-t="people.add">Add</button>
+    </div>
     <button class="btn primary small" value="close" data-t="settings.done">Done</button>
   </form>
 </dialog>

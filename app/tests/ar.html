@@ -10,6 +10,7 @@ const out = [];
 const check = (name, ok, extra = "") => out.push(`${ok ? "PASS" : "FAIL"} ${name} ${extra}`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const near = (x, y, tol = 1e-6) => Math.abs(x - y) <= tol;
+const people = () => JSON.parse(localStorage.getItem("respirai-people") || "[]");
 
 // --- geometry ---
 const W = 640, H = 480;
@@ -200,6 +201,46 @@ check("…goes back to the breastbone", await until(() => $("pointTitle").textCo
 check("…then the place again", await until(() => $("pointTitle").textContent === "Upper chest, left" && visible("btnNow")), $("pointTitle").textContent);
 $("btnStop").click();
 check("Stop → back to ready, camera off", await until(() => visible("sReady"), 3000) && !cam());
+
+// Profiles (optional): a person's breastbone is kept, so their next check needs no calibration.
+check("profiles off unless chosen: no 'who' on the ready screen", !visible("btnPerson"));
+$("profiles").value = "on"; $("profiles").dispatchEvent(new Event("change"));
+check("profiles on: the ready screen asks who", visible("btnPerson") && $("personText").textContent === "Choose who the check is for", $("personText").textContent);
+await sleep(500);
+$("btnQuick").click();
+check("…a check can't start without someone: the list opens", $("people").open && /No one yet/.test($("peopleList").textContent), $("peopleList").textContent);
+$("personName").value = "Ana"; $("btnAddPerson").click();
+check("a person added is chosen", $("personText").textContent === "Check for: Ana" && d.querySelector('#peopleList .language[aria-pressed="true"]')?.textContent === "Ana", $("personText").textContent);
+$("people").close();
+await sleep(500);
+const titles = new Set(), watch = setInterval(() => titles.add($("pointTitle").textContent), 100);
+$("btnQuick").click();
+await until(() => visible("sResults"), 60000);
+const ana = JSON.parse(localStorage.getItem("respirai-people"))[0];
+check("Ana's first check: calibrated, and her breastbone kept", titles.has("Top of the breastbone") && ana.name === "Ana" && ana.cal?.notch && ana.cal?.tip && $("checkDate").textContent.endsWith("· Ana"),
+  [...titles].join(" | ") + " / " + JSON.stringify(ana.cal));
+$("btnRestart").click(); await sleep(500); $("btnRestart").click(); await sleep(600);
+titles.clear();
+$("btnQuick").click();
+await until(() => visible("sResults"), 60000);
+clearInterval(watch);
+check("…her next check: straight to the place, no calibration", titles.has("Upper chest, left") && !titles.has("Top of the breastbone") && !titles.has("Bottom of the breastbone"), [...titles].join(" | "));
+check("…and only her earlier checks are listed", d.querySelectorAll("#earlierList li").length === 1, $("earlierList").textContent);
+let sharedAna = null;
+Object.defineProperty(w.navigator, "share", { value: async (x) => { sharedAna = x; }, configurable: true });
+$("btnShare").click(); await sleep(300);
+const anaJson = JSON.parse(await sharedAna.files.find((f) => f.name.includes(" details.")).text());
+check("…the details say the breastbone was saved, and whose check (an id, not the name)", anaJson.camera?.calibration?.source === "saved" && anaJson.person === ana.id && !JSON.stringify(anaJson).includes("Ana"), JSON.stringify(anaJson.camera) + " " + anaJson.person);
+$("btnRestart").click(); await sleep(500); $("btnRestart").click(); await sleep(600);
+$("btnPerson").click();
+const forgetBtn = () => d.querySelector("#peopleList .person-row .btn");
+forgetBtn().click();
+check("'Forget' asks for a second tap", forgetBtn().textContent === "Tap again to forget" && people().length === 1);
+forgetBtn().click();
+check("…then the person and what was kept are gone", JSON.parse(localStorage.getItem("respirai-people")).length === 0 && $("personText").textContent === "Choose who the check is for");
+$("people").close();
+$("profiles").value = "off"; $("profiles").dispatchEvent(new Event("change"));
+check("profiles off again: the ready screen as before", !visible("btnPerson"));
 
 // Remembered: the switch stays on after a reload.
 await load("/index.html?" + Math.random());

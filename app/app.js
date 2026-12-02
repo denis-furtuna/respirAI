@@ -50,7 +50,7 @@ const bluetooth = params.has("fakebt") ? (window.fakeBt = fakeBluetooth(Object.f
 // ---------- settings (remembered on this phone, behind the icon; voice is on the "before we start" screen) ----------
 // server "": the AI runs on this phone (ai/local.js), no server or internet needed. An address: that AI server
 // instead (contract 2: ai/server.py, or app/dev/dev_server.py), e.g. the laptop's own address when it serves the app.
-const settings = { server: "", seconds: 12, demo: "", textSize: "100", theme: "auto", voice: false, camera: false, agent: null, lang: "", welcomed: false, v: 2 };
+const settings = { server: "", seconds: 12, demo: "", textSize: "100", theme: "auto", voice: false, camera: false, profiles: "off", person: null, agent: null, lang: "", welcomed: false, v: 2 };
 try {
   const saved = JSON.parse(localStorage.getItem("respirai") || "{}");
   if (!saved.v && saved.seconds === 18) delete saved.seconds;   // the old default, never chosen by hand: take the new one
@@ -84,6 +84,7 @@ for (const [id, parse] of [
   ["server", (v) => v.trim().replace(/\/+$/, "")],
   ["seconds", (v) => Math.min(20, Math.max(5, Number(v) || 12))],   // 12 s = two whole breaths, ends at the bottom of one
   ["demo", (v) => v],
+  ["profiles", (v) => v],   // "on": several people use this phone (profiles, below)
 ]) {
   $(id).value = settings[id];
   $(id).addEventListener("change", () => {
@@ -455,6 +456,80 @@ function send(bytes) {
   if (device) device.send(bytes).catch((e) => console.warn("Command failed:", e.message));
 }
 
+// ---------- people: optional profiles (Settings → Who uses this phone: "Several people") ----------
+// Each person: { id (random), name, cal (their breastbone, body coordinates, from the camera calibration), edges
+// (their sides, ar/), created }, in localStorage "respirai-people", on this phone only. With profiles on, a check is
+// for the person chosen on the ready screen: the camera uses their saved breastbone and sides (no calibration; "Show
+// the breastbone again" redoes it and saves it), and the earlier checks listed are theirs. Off: none of this is used.
+const PEOPLE = "respirai-people";
+function people() {
+  try { return JSON.parse(localStorage.getItem(PEOPLE)) || []; } catch (e) { return []; }
+}
+function savePeople(list) {
+  try { localStorage.setItem(PEOPLE, JSON.stringify(list)); } catch (e) { /* private mode: not kept */ }
+}
+const personNow = () => (settings.profiles === "on" ? people().find((p) => p.id === settings.person) || null : null);
+const personOf = (s) => (s?.person ? people().find((p) => p.id === s.person) || null : null);
+const updatePerson = (id, change) => savePeople(people().map((p) => (p.id === id ? { ...p, ...change } : p)));
+
+// Profiles on but nobody chosen: choose first (the dialog opens; Begin again after).
+function needPerson() {
+  if (settings.profiles !== "on" || personNow()) return false;
+  showPeople();
+  return true;
+}
+
+let forgetArmed = null, forgetTimer = null;   // "Forget" asks for a second tap, like "Start a new check"
+function showPeople() {
+  const list = people();
+  $("peopleList").replaceChildren(...list.map((p) => {
+    const row = document.createElement("div");
+    row.className = "person-row";
+    const pick = Object.assign(document.createElement("button"), { type: "button", className: "language" });
+    pick.append(Object.assign(document.createElement("span"), { textContent: p.name }));
+    if (p.cal) pick.append(Object.assign(document.createElement("small"), { textContent: t("people.camera") }));
+    pick.setAttribute("aria-pressed", p.id === settings.person);
+    pick.addEventListener("click", () => {
+      settings.person = p.id;
+      saveSettings();
+      $("people").close();
+      if (!$("sReady").hidden) showReady();
+    });
+    const forget = Object.assign(document.createElement("button"), { type: "button", className: "btn link small", textContent: t(forgetArmed === p.id ? "people.forgetConfirm" : "people.forget") });
+    forget.addEventListener("click", () => {
+      clearTimeout(forgetTimer);
+      if (forgetArmed !== p.id) {
+        forgetArmed = p.id;
+        forgetTimer = setTimeout(() => { forgetArmed = null; if ($("people").open) showPeople(); }, 4000);
+      } else {
+        forgetArmed = null;
+        savePeople(people().filter((q) => q.id !== p.id));
+        if (settings.person === p.id) settings.person = null;
+        saveSettings();
+        if (!$("sReady").hidden) showReady();
+      }
+      showPeople();
+    });
+    row.append(pick, forget);
+    return row;
+  }));
+  if (!list.length) $("peopleList").replaceChildren(Object.assign(document.createElement("p"), { className: "muted small", textContent: t("people.none") }));
+  $("personName").placeholder = t("people.name");
+  if (!$("people").open) $("people").showModal();
+}
+
+function addPerson() {
+  const name = $("personName").value.trim().slice(0, 30);
+  if (!name) return $("personName").focus();
+  const p = { id: Math.random().toString(36).slice(2, 10), name, cal: null, edges: {}, created: Date.now() };
+  savePeople([...people(), p]);
+  settings.person = p.id;
+  saveSettings();
+  $("personName").value = "";
+  showPeople();
+  if (!$("sReady").hidden) showReady();
+}
+
 // ---------- session ----------
 // { id, started, codes: the places of this check (ORDER, or QUICK), quick, results: {code: response}, audio: {code: Int16Array}, pending: [] }
 let session = null;
@@ -473,7 +548,8 @@ const places = () => (session ? session.codes : ORDER);
 const remaining = () => places().filter((c) => !session?.results[c]);
 const newSession = (codes = ORDER) => {
   session = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), started: Date.now(), codes, quick: codes.length < ORDER.length,
-    results: {}, audio: {}, notes: {}, pending: [], practised: false };   // notes: {code: { contact, … }}, sent with the recording
+    results: {}, audio: {}, notes: {}, pending: [], practised: false,   // notes: {code: { contact, … }}, sent with the recording
+    person: personNow()?.id ?? null };   // whose check (profiles), or null
 };
 
 // Keep the screen on during a session, also after switching away and back. Never waited for.
@@ -532,6 +608,8 @@ async function runSession(codes) {
     send(CMD.idle);
     if (!finished) hush();   // a finished check has just started saying its result: let it speak
     pointCode = null;
+    const edges = ar.edges();   // a profile keeps its sides as measured, for the next check
+    if (session.person && Object.keys(edges).length) updatePerson(session.person, { edges: { ...personOf(session)?.edges, ...edges } });
     ar.close();   // the camera is off whenever no check is running
     camera = Promise.resolve(false);
     camPoint = false;
@@ -593,9 +671,17 @@ async function recordPoint(code) {
   }
   for (let again = true; again;) {   // again: "Show the breastbone again", then this place
     again = false;
+    // A profile's breastbone and sides from an earlier check: no calibration (once; "Show the breastbone again" redoes it).
+    const saved = useCam && !session.cal && !session.savedTried && personOf(session);
+    if (saved) {
+      session.savedTried = true;
+      if (saved.edges) ar.setEdges(saved.edges);
+      if (saved.cal && plausible(saved.cal)) session.cal = saved.cal, session.calInfo = { source: "saved", seconds: 0 };
+    }
     if (useCam && !session.cal) {
       await calibrate();
       if (cancel) return;
+      if (session.calInfo?.source === "measured" && session.person) updatePerson(session.person, { cal: session.cal });
     }
     pointTexts(code);
     if (settled()) enter($("pointStep"), $("pointTitle"), $("pointWhere"), useCam ? $("cam") : $("body"));   // the next place (the first comes in with the screen)
@@ -865,6 +951,8 @@ function showReady() {
   $("step2").innerHTML = t("ready.step2", { n: settings.seconds, places: ORDER.length });
   $("btnQuick").hidden = partial;   // a quick test would start over and lose the places already recorded
   $("btnVoice").hidden = settings.agent === true;   // with the AI guide there is nothing to switch: it speaks (and reads, if it goes away)
+  $("btnPerson").hidden = settings.profiles !== "on";
+  $("personText").textContent = personNow() ? t("ready.who", { name: personNow().name }) : t("ready.whoNone");
   $("btnCamera").hidden = !canCamera;
   $("cameraHint").hidden = !canCamera || !settings.camera;
   $("readyNote").hidden = !settings.demo;
@@ -910,7 +998,7 @@ function renderResults() {
   $("overallIcon").innerHTML = icon(MARK[cls]);
   $("overallTitle").textContent = t(`overall.${key}.title`);
   $("overallText").textContent = t(`overall.${key}.text`);
-  $("checkDate").textContent = t("results.checked", { date: dateTime(session.started) });
+  $("checkDate").textContent = t("results.checked", { date: dateTime(session.started) }) + (personOf(session) ? ` · ${personOf(session).name}` : "");
   $("quickNote").hidden = !session.quick;
   $("quickNote").textContent = t("results.quickNote", { places: ORDER.length });
   for (const [id, view] of [["mapFront", "front"], ["mapBack", "back"]]) {   // a quick test shows only the side it recorded
@@ -938,8 +1026,8 @@ function renderResults() {
   }));
   listenButtons();
 
-  const earlier = pastChecks(key === "pending" ? null : { id: session.id, started: session.started, key, quick: session.quick })
-    .filter((c) => c.id !== session.id && SHORT[c.key]).sort((a, b) => b.started - a.started).slice(0, 3);
+  const earlier = pastChecks(key === "pending" ? null : { id: session.id, started: session.started, key, quick: session.quick, who: session.person })
+    .filter((c) => c.id !== session.id && SHORT[c.key] && (!session.person || c.who === session.person)).sort((a, b) => b.started - a.started).slice(0, 3);
   $("earlier").hidden = !earlier.length;
   $("earlierList").innerHTML = earlier.map((c) => `<li><i class="dot ${STYLE[c.key]}"></i><span>${dateTime(c.started)}${c.quick ? ` · ${t("short.quick")}` : ""}</span><b>${t(SHORT[c.key])}</b></li>`).join("");
 }
@@ -1028,6 +1116,7 @@ async function share() {
 function checkJson() {
   return {
     app: "respirAI", started: new Date(session.started).toISOString(), quick: session.quick, seconds: settings.seconds, demo: settings.demo || null,
+    person: session.person,   // a profile's random id (never its name), or null
     camera: session.calInfo ? { calibration: session.calInfo } : null,
     places: Object.fromEntries(places().filter((c) => session.results[c] || session.notes[c]).map((c) => {
       const r = session.results[c] || {};
@@ -1171,12 +1260,12 @@ $("btnPractice").addEventListener("click", () => {   // window.fakeBt: the tests
   connect(bt, $("btnPractice"));
 });
 $("btnBegin").addEventListener("click", () => {
-  if (!settled() || needDevice()) return;
-  if (!session || !remaining().length || session.quick) newSession();
+  if (!settled() || needDevice() || needPerson()) return;
+  if (!session || !remaining().length || session.quick || session.person !== (personNow()?.id ?? null)) newSession();
   runSession(remaining());
 });
 $("btnQuick").addEventListener("click", () => {   // one place, then its result
-  if (!settled() || needDevice()) return;
+  if (!settled() || needDevice() || needPerson()) return;
   newSession(QUICK);
   runSession(QUICK);
 });
@@ -1239,6 +1328,9 @@ $("btnGuideNo").addEventListener("click", () => {
   settings.agent = false;
   showReady();
 });
+$("btnPerson").addEventListener("click", () => showPeople());
+$("btnAddPerson").addEventListener("click", addPerson);
+$("personName").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addPerson(); } });
 $("btnForget").addEventListener("click", () => {
   try { localStorage.removeItem("respirai-checks"); } catch (e) { /* nothing stored */ }
   $("earlier").hidden = true;
@@ -1252,7 +1344,7 @@ $("btnWelcome").addEventListener("click", () => {
   saveSettings();
   show("sConnect");
 });
-for (const d of [$("settings"), $("languages")]) d.addEventListener("click", (e) => { if (e.target === d) d.close(); });   // tap outside closes
+for (const d of [$("settings"), $("languages"), $("people")]) d.addEventListener("click", (e) => { if (e.target === d) d.close(); });   // tap outside closes
 $("btnTest").addEventListener("click", async () => {
   $("btnTest").disabled = true;
   $("testResult").textContent = t("settings.checking");
@@ -1299,6 +1391,7 @@ function refreshTexts() {
   if (!$("sReady").hidden) showReady();
   if (!$("sResults").hidden) renderResults();
   if (pointCode) pointTexts(pointCode);
+  if ($("people").open) showPeople();
 }
 
 await setLanguage(settings.lang || detect());   // the phone's language until the user picks one

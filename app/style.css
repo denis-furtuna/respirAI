@@ -253,6 +253,13 @@ dialog form { display: grid; gap: 14px; padding: 24px; }
   background: var(--bg); color: var(--ink); font: 600 1.1rem var(--font); cursor: pointer; }
 .language[aria-pressed="true"] { border-color: var(--primary); background: var(--primary-soft); }
 .language[aria-pressed="true"]::after { content: "✓"; color: var(--primary); font-weight: 800; }
+/* Profiles (Settings → Who uses this phone): a name to choose, and "Forget" beside it. */
+.person-row { display: flex; gap: 8px; align-items: stretch; }
+.person-row .language { flex: 1; }
+.person-row .language small { margin-left: auto; margin-right: 10px; color: var(--muted, inherit); font-weight: 500; }
+.person-row .btn { flex: none; }
+.add-person { display: flex; gap: 8px; }
+.add-person input { flex: 1; min-width: 0; }
 label { display: grid; gap: 6px; font-size: 0.95rem; font-weight: 600; color: var(--muted); }
 input, select { font: inherit; font-weight: 400; padding: 12px 14px; border-radius: 12px; border: 2px solid var(--line); background: var(--bg); color: var(--ink); width: 100%; }
 
