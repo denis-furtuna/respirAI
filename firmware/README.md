@@ -35,6 +35,7 @@ Each part is tested on its own first, before the full firmware and the app are i
 | Sketch | Tests | Tasks |
 |---|---|---|
 | `mic_test/` | the INMP441: wiring check, live level, the audio on the computer over the USB cable | F2, E2, E3 |
+| `max_test/` | the MAX30102: wiring check (I²C, part ID, INT), pulse and SpO2 on the serial monitor | F12, E11 |
 
 Upload a test the same way as the firmware (see *Build and flash*), with its folder instead of `firmware/respirai`.
 
@@ -54,6 +55,16 @@ Upload a test the same way as the firmware (see *Build and flash*), with its fol
 
 When the mic is right, flash `respirai/` again. The app has a matching test for the whole chain (mic → Bluetooth → phone): *Settings → Microphone test* (`app/mic-test.html`, on the `phone-app` branch).
 
+
+### Pulse / SpO2 test (`max_test/`)
+
+`max_test/max_test.ino` checks the MAX30102 on its own: SDA on D4, SCL on D5, INT on D3 (optional), VIN and GND on the 3V3 and GND splices. It needs no library. Flash it, open the serial monitor at 115200:
+
+1. **Wiring check** at start. It names the fault: nothing at I²C address 0x57 (power, SDA, SCL; it lists what else answers), a chip that isn't a MAX30102, INT not working (only a note: the test reads the sensor without it). It also prints the chip's own temperature, a quick proof the reads are right.
+2. **One line a second:** the raw IR and red levels and the LED current, then *no finger*, *settling*, or, after ~6 s of a still fingertip, the **pulse in bpm, SpO2 in %, a quality 0–100** and the ratio R the SpO2 comes from.
+3. Type **`p`** + Enter for the **Serial Plotter** (the pulse wave, IR and red), **`+`** / **`-`** for brighter or dimmer LEDs (when it says *clipped*, or the pulse is tiny), **`s`** to swap red and IR (some modules have them swapped: R stays above 1.3 and SpO2 is far too low), **`r`** to check the wiring again.
+
+How it computes them (on the ESP32; the MAX30102 only gives raw light levels): 100 samples/s, a 4 s window; beats are the peaks of the IR pulse wave, the pulse is 60 s over the median gap between them; SpO2 comes from R = (AC/DC red) / (AC/DC IR) through Maxim's calibration curve for this sensor. Compare with a pharmacy pulse oximeter on the same finger: within ±3 bpm and ±2 % is good for this build. It is not a medical measurement.
 
 ## Build and flash
 
